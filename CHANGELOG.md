@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Deps: ochazuke v0.144.0 (from v0.137.0). The family word list copy gains ochazuke's new words (`add-key`, `binding-file`, `capture-*`, `cycle-mode`, `drop`, `edit-fields`, `explain`, `explain-key`, `help-*`, `jump`, `narrow`, `overlay`, `rebind`, `redirect`, `refocus`, `show-file`, `unify`); the refusecheck baseline lost one row.
 - Changed: requires ochazuke v0.137.0.
 - Added: the catalog declares the host serve protocol (`"serve": 1`, `cli.Serves()`), so mtm may keep o-md running and send it calls over a pipe. Every environment read is per call (the owner identity, `$O_MD_ROOTS`, `$MTM_PROJECT_DIRS`, the data directory, and the state directory now set before each command), and `o-md ochazuke host serve` is a command word, not a file to open.
 - Changed: `doc list` is a table for a person at a terminal (`.Table()`); a pipe still gets JSON.

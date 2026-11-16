@@ -2,7 +2,6 @@
 # A row with a reason (E1..E5: rights, loses, failure, declaration, cancel) is a legitimate refusal that stays.
 # A row without one is debt that may only shrink: REFUSECHECK_UPDATE=1 removes rows and lowers counts, never adds.
 # Adding a row is a reviewed edit.
-catalog.go	catalogApp.define	K2	"Enum without Accept: <expr>"	1
 catalog.go	catalogApp.listDocs	K15	"Failed(…)"	2
 catalog.go	catalogApp.makeDoc	K15	"name %q: a name, not a path (pass root for the directory)"	1
 catalog.go	catalogApp.makeDoc	K15	"no docs root: pass root or set %v"	1

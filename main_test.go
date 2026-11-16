@@ -177,8 +177,9 @@ func TestNoteCommands(t *testing.T) {
 	if _, err := cli(t, "note", path, "--resolve", "1.1"); err != nil {
 		t.Fatalf("the owner resolves any note: %v", err)
 	}
-	if _, err := cli(t, "note", path, "--item", "inbox", strings.Repeat("x", markdown.NoteMax+1)); err == nil {
-		t.Fatal("a note over 4 KiB must be refused")
+	// ochazuke v0.144.0 stores a note of any length whole (no input restrictions).
+	if _, err := cli(t, "note", path, "--item", "inbox", strings.Repeat("x", markdown.NoteMax+1)); err != nil {
+		t.Fatalf("a note over 4 KiB is stored whole: %v", err)
 	}
 }
 
