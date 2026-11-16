@@ -128,6 +128,9 @@ func newCatalogApp() (*catalogApp, error) {
 	if err := declarePickers(r); err != nil {
 		return nil, err
 	}
+	if err := r.LoadDefaultBindingsFS(bindingsFS, "bindings.json"); err != nil {
+		return nil, err
+	}
 	return c, nil
 }
 

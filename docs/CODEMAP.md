@@ -11,6 +11,7 @@
 - `file_ops.go`: exclusive creation and same-filesystem no-replace moves of regular documents. Metadata transactions undo these changes before unlocking when persistence fails.
 - `tui.go`, `scratch.go`: rendered Markdown editing and lazy scratch files. The TUI uses the same document store as the CLI; an open buffer follows a moved file and cannot recreate a trashed file.
 - `notes.go`: inline note identity, ownership, formatting and edits. `doc.notes`, `doc.annotate` and `doc.send-notes` retain their existing file-backed behavior.
+- `bindings.go`, `bindings.json`: hidden default key rows as data (the run-3 key picker's), loaded after the Go rows.
 - `testdata/lexicon-words.tsv`, `testdata/namecheck.txt`: app vocabulary and reviewed parser-boundary declarations used by the existing naming gates.
 - `reference_test.go`, `Makefile`: canonical ochazuke reference generation and stale-reference checking for `docs/reference/`.
 - `document_actions_test.go`, `catalog_test.go`, `main_test.go`: document lifecycle, host transport, fake trash/openers, catalog routes and editor behavior.
