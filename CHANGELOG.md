@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Added: 13 hidden default key rows from the run-3 key picker in a new embedded `bindings.json`, loaded into the default layer after the Go rows (a user's `bindings.json` overrides them), on `doc`: `f` add-to-project, `m` check, `s` edit-in-pane, `t` get, `C` history, `D` list, `[` move, `F` notes, `ctrl+s` rename, `ctrl+z` reopen, `alt+j` send-to-note, `alt+m` send-to-pane, `*` set. No existing row changed. None held back.
+- Deps: ochazuke v0.144.1 (its hidden key rows that took used keys are removed; rule check `hiddenkeys`). New `TestRules` runs `hiddenkeys` over both runtimes and the recorded places in `testdata/rules/places.json` (323 and 277 places walked): no finding, so none of the 13 hidden rows changed.
 - Deps: ochazuke v0.144.0 (from v0.137.0). The family word list copy gains ochazuke's new words (`add-key`, `binding-file`, `capture-*`, `cycle-mode`, `drop`, `edit-fields`, `explain`, `explain-key`, `help-*`, `jump`, `narrow`, `overlay`, `rebind`, `redirect`, `refocus`, `show-file`, `unify`); the refusecheck baseline lost one row.
 - Changed: requires ochazuke v0.137.0.
 - Added: the catalog declares the host serve protocol (`"serve": 1`, `cli.Serves()`), so mtm may keep o-md running and send it calls over a pipe. Every environment read is per call (the owner identity, `$O_MD_ROOTS`, `$MTM_PROJECT_DIRS`, the data directory, and the state directory now set before each command), and `o-md ochazuke host serve` is a command word, not a file to open.
