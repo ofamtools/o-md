@@ -147,6 +147,18 @@ func newOdenApp(argv []string, dataFlag string, stdin io.Reader, stdout, stderr 
 		oden.Command{Name: "check", Summary: "check a checklist item in a document", Usage: "FILE --item MATCH", Handle: wrapSub("check", (*cli).check, subcommands["check"].usage)},
 		oden.Command{Name: "uncheck", Summary: "uncheck a checklist item in a document", Usage: "FILE --item MATCH", Handle: wrapSub("uncheck", (*cli).uncheck, subcommands["uncheck"].usage)},
 		oden.Command{Name: "send", Summary: "send a document's notes to a pane", Usage: "FILE --pane ID [--now] [--dry-run]", Handle: wrapSub("send", (*cli).send, subcommands["send"].usage)},
+		oden.Command{
+			Name:    "tutorial",
+			Summary: "build deterministic tutorial guides and VHS recordings",
+			Children: []oden.Command{
+				{
+					Name:    "build",
+					Summary: "run a tutorial spec and emit HTML, VHS tape, SRT, and optional MP4",
+					Usage:   "[--spec PATH] [--out DIR] [--vhs]",
+					Handle:  func(oc *oden.Ctx) error { return cmdTutorialBuild(oc.Args, stdout, stderr) },
+				},
+			},
+		},
 	)
 
 	// Open positional FILE, DIR, or "-" directly in the TUI/reader while keeping

@@ -1,0 +1,375 @@
+{
+  "tool": "o-md",
+  "title": "o-md Interactive Tutorial",
+  "description": "Browse, filter, read, navigate, yank code from, and organize Markdown workspaces without leaving the terminal.",
+  "command": "o-md docs/tutorials/fixtures",
+  "width": 120,
+  "height": 36,
+  "theme": "TokyoNight",
+  "sections": [
+    {
+      "id": "browse-filter",
+      "title": "Browse, Filter, and Sort Documents",
+      "goal": "Inspect a Markdown workspace, narrow results with live filtering, and organize the list by title or folder.",
+      "steps": [
+        {
+          "caption": "Launch o-md on a Markdown workspace to see titles, folders, open tasks, and review notes alongside the reader.",
+          "expect": [
+            "4 docs",
+            "LIST",
+            "Architecture Overview",
+            "Deployment Runbook"
+          ],
+          "pauseMs": 1400
+        },
+        {
+          "caption": "Press / and type a query to filter documents live across titles, folders, and paths.",
+          "command": "filter.open",
+          "keys": [
+            "Deploy"
+          ],
+          "expect": [
+            "filter substring",
+            "Deploy",
+            "1/1 (1 of 4)",
+            "Deployment Runbook"
+          ],
+          "pauseMs": 1300
+        },
+        {
+          "caption": "Press Esc to clear the live filter and restore every document in the workspace.",
+          "command": "input.cancel",
+          "mode": "input",
+          "expect": [
+            "2/4",
+            "4 docs",
+            "LIST"
+          ],
+          "pauseMs": 1000
+        },
+        {
+          "caption": "Press s to sort the workspace alphabetically by document title.",
+          "command": "sort.cycle",
+          "expect": [
+            "sorted by title ascending",
+            "API Reference"
+          ],
+          "pauseMs": 1100
+        },
+        {
+          "caption": "Press g b to group documents by folder so nested guides stand out clearly.",
+          "command": "group.cycle",
+          "expect": [
+            "grouped by folder",
+            "guides"
+          ],
+          "pauseMs": 1300
+        },
+        {
+          "caption": "Cycle grouping back to a flat list before opening a document.",
+          "command": "group.cycle",
+          "keys": [
+            "g",
+            "b"
+          ],
+          "expect": [
+            "not grouped"
+          ],
+          "pauseMs": 800,
+          "capture": false
+        }
+      ]
+    },
+    {
+      "id": "reader-toc",
+      "title": "Read Documents and Navigate the Table of Contents",
+      "goal": "Focus the Markdown reader, toggle the Table of Contents, and jump cleanly between headings.",
+      "steps": [
+        {
+          "caption": "Press g g then j to select Architecture Overview and preview it in the reader pane.",
+          "command": "motion.top",
+          "keys": [
+            "j"
+          ],
+          "expect": [
+            "2/4",
+            "overview.md",
+            "Architecture Overview"
+          ],
+          "pauseMs": 1000
+        },
+        {
+          "caption": "Press Enter to focus the Markdown reader pane.",
+          "command": "focus.reader",
+          "expect": [
+            "READ",
+            "Architecture Overview",
+            "Service Topology"
+          ],
+          "pauseMs": 1200
+        },
+        {
+          "caption": "Press t to open the headings Table of Contents beside the document.",
+          "command": "markdown.toc.toggle",
+          "expect": [
+            "Contents",
+            "Service Topology",
+            "Quickstart Commands"
+          ],
+          "pauseMs": 1400
+        },
+        {
+          "caption": "Step through the Table of Contents with Ctrl+N and press g o to jump directly to Quickstart Commands.",
+          "command": "markdown.toc.next",
+          "keys": [
+            "ctrl+n",
+            "g",
+            "o"
+          ],
+          "expect": [
+            "Contents",
+            "§ Quickstart Commands"
+          ],
+          "pauseMs": 1400
+        },
+        {
+          "caption": "Press ] to jump straight to the next heading, Open Action Items.",
+          "command": "heading.next",
+          "expect": [
+            "§ Open Action Items",
+            "failover"
+          ],
+          "pauseMs": 1200
+        },
+        {
+          "caption": "Press [ to jump back up to the previous heading.",
+          "command": "heading.prev",
+          "expect": [
+            "§ Quickstart Commands"
+          ],
+          "pauseMs": 1100
+        },
+        {
+          "caption": "Press t again to close the Table of Contents and reclaim full reader width.",
+          "command": "markdown.toc.toggle",
+          "expect": [
+            "READ",
+            "Architecture Overview"
+          ],
+          "pauseMs": 800,
+          "capture": false
+        }
+      ]
+    },
+    {
+      "id": "links-navigation",
+      "title": "Follow Links Between Markdown Documents",
+      "goal": "Cycle active Markdown links in the reader, open linked documents, and return back.",
+      "steps": [
+        {
+          "caption": "Press n in the reader to advance the active link badge to the next Markdown link.",
+          "command": "markdown.link.next",
+          "expect": [
+            "link 2/3",
+            "api-reference.md"
+          ],
+          "pauseMs": 1200
+        },
+        {
+          "caption": "Press N to step back to the Deployment Runbook link.",
+          "command": "markdown.link.prev",
+          "expect": [
+            "link 1/3",
+            "deployment.md"
+          ],
+          "pauseMs": 1100
+        },
+        {
+          "caption": "Press Enter to follow the active Markdown link directly into Deployment Runbook.",
+          "command": "markdown.link.open",
+          "expect": [
+            "opened deployment.md",
+            "Deployment Runbook",
+            "READ"
+          ],
+          "pauseMs": 1400
+        },
+        {
+          "caption": "Press Enter on the return link in Deployment Runbook to navigate back to Architecture Overview.",
+          "command": "markdown.link.open",
+          "expect": [
+            "opened overview.md",
+            "Architecture Overview",
+            "READ"
+          ],
+          "pauseMs": 1300
+        },
+        {
+          "caption": "Press Tab to toggle focus back from the reader to the document list.",
+          "command": "focus.toggle",
+          "expect": [
+            "LIST",
+            "overview.md"
+          ],
+          "pauseMs": 1000
+        }
+      ]
+    },
+    {
+      "id": "yank-metadata",
+      "title": "Yank Code Blocks and Inspect Document Metadata",
+      "goal": "Copy fenced code blocks and file paths, and rank documents by open checklist tasks.",
+      "steps": [
+        {
+          "caption": "Press y to yank the nearest fenced code block from the focused document.",
+          "command": "yank.code",
+          "expect": [
+            "yanked code block"
+          ],
+          "pauseMs": 1200
+        },
+        {
+          "caption": "Press Y to copy the active document's file path to the register.",
+          "command": "yank.path",
+          "expect": [
+            "yanked path"
+          ],
+          "pauseMs": 1100
+        },
+        {
+          "caption": "Cycle sort with s until documents are ranked by open checklist tasks.",
+          "command": "sort.cycle",
+          "keys": [
+            "s",
+            "s"
+          ],
+          "expect": [
+            "sorted by open tasks"
+          ],
+          "pauseMs": 1100
+        },
+        {
+          "caption": "Press S to reverse the sort so documents with the most open tasks rise to the top.",
+          "command": "sort.reverse",
+          "expect": [
+            "sorted by open tasks descending",
+            "Release Checklist"
+          ],
+          "pauseMs": 1300
+        }
+      ]
+    },
+    {
+      "id": "organize-docs",
+      "title": "Create, Rename, and Archive Notes Safely",
+      "goal": "Create a new Markdown note, rename it in place without overwriting, and manage archived files.",
+      "steps": [
+        {
+          "caption": "Press a to open the New document form and enter a filename.",
+          "command": "doc.new",
+          "keys": [
+            "sprint-notes"
+          ],
+          "expect": [
+            "New document",
+            "sprint-notes"
+          ],
+          "pauseMs": 1200
+        },
+        {
+          "caption": "Press Enter to submit the form and create sprint-notes.md in the workspace.",
+          "command": "form.submit",
+          "mode": "form",
+          "expect": [
+            "5 docs",
+            "sprint-notes.md",
+            "created"
+          ],
+          "pauseMs": 1300
+        },
+        {
+          "caption": "Press r to rename the focused document safely while preserving its document identity.",
+          "command": "doc.rename",
+          "keys": [
+            "ctrl+u",
+            "retro-notes",
+            "enter"
+          ],
+          "expect": [
+            "retro-notes.md"
+          ],
+          "pauseMs": 1300
+        },
+        {
+          "caption": "Press D to archive the document under .archive and hide it from the active list.",
+          "command": "doc.archive",
+          "expect": [
+            "archived retro-notes.md",
+            "4 docs"
+          ],
+          "pauseMs": 1300
+        },
+        {
+          "caption": "Press . to toggle archived visibility and inspect archived files marked with ▣.",
+          "command": "archived.toggle",
+          "expect": [
+            "+archived",
+            "5 docs",
+            "▣",
+            "sprint-notes"
+          ],
+          "pauseMs": 1300
+        },
+        {
+          "caption": "Press . again to return to active documents only.",
+          "command": "archived.toggle",
+          "expect": [
+            "archived documents hidden",
+            "4 docs"
+          ],
+          "pauseMs": 800,
+          "capture": false
+        }
+      ]
+    },
+    {
+      "id": "help-palette",
+      "title": "Explore Commands with the Palette and Live Help",
+      "goal": "Search every user action in the command palette and inspect live key bindings in help.",
+      "steps": [
+        {
+          "caption": "Press : to open the command palette and filter available actions by keyword.",
+          "command": "palette.open",
+          "keys": [
+            "toc"
+          ],
+          "expect": [
+            "Command palette",
+            "markdown.toc.toggle"
+          ],
+          "pauseMs": 1400
+        },
+        {
+          "caption": "Press Esc to close the command palette.",
+          "command": "palette.close",
+          "mode": "palette",
+          "expect": [
+            "LIST"
+          ],
+          "pauseMs": 700,
+          "capture": false
+        },
+        {
+          "caption": "Press ? to open live help showing every active key binding for the list, reader, and modals.",
+          "command": "help.open",
+          "expect": [
+            "Help · active key bindings",
+            "filter.open",
+            "markdown.toc.toggle"
+          ],
+          "pauseMs": 1600
+        }
+      ]
+    }
+  ]
+}
