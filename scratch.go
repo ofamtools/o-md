@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"ofam.dev/ochazuke/markdown"
+	"ofam.dev/o-md/internal/mdtext"
 )
 
 // dataDir is where o-md keeps its data: --data, else $O_MD_DATA, else
@@ -51,33 +51,13 @@ func exists(path string) bool {
 	return err == nil
 }
 
-// lazySource is a file that exists only once something is written to it:
-// a missing file loads as empty, and the first save makes its directory.
-func lazySource(path string) markdown.Source {
-	return markdown.Source{
-		Load: func() (string, error) {
-			b, err := os.ReadFile(path)
-			if errors.Is(err, fs.ErrNotExist) {
-				return "", nil
-			}
-			return string(b), err
-		},
-		Save: func(text string) error {
-			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-				return err
-			}
-			return markdown.WriteFile(path, text)
-		},
+// saveLazy writes text to path, making its directory first: a scratch
+// buffer exists on disk only once something is written to it.
+func saveLazy(path, text string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
 	}
-}
-
-// docSource is the source of the buffer at path: the file when it exists,
-// else one written on the first change.
-func docSource(path string) markdown.Source {
-	if exists(path) {
-		return markdown.File(path)
-	}
-	return lazySource(path)
+	return mdtext.WriteFile(path, text)
 }
 
 // scratchFile is one scratch buffer as o-md scratch lists it.

@@ -9,28 +9,50 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"syscall"
-
-	"ofam.dev/ochazuke"
 )
 
-// Adapted from o-json's documentState: identities and relations are metadata,
-// never edits to the source Markdown. Transactions reload under an advisory lock.
+// documentState keeps document identities and relations as metadata
+// (documents.json under the data directory), never as edits to the
+// Markdown. Transactions reload under an advisory lock. The file format is
+// unchanged from o-md v0.2 (ochazuke v1), so existing data keeps working.
 type documentState struct {
 	dir     func() string
 	mu      sync.Mutex
 	replace func(string, string) error
 }
+
 type documentRecords struct {
 	Docs      map[string]documentRecord `json:"docs"`
 	changed   bool
 	rollback  func() error
-	Relations []ochazuke.Relation `json:"relations"`
+	Relations []Relation `json:"relations"`
 }
+
 type documentRecord struct {
 	Path    string `json:"path"`
 	Trashed bool   `json:"trashed,omitempty"`
+}
+
+// Relation is one stored relation row, in ochazuke v1's wire shape so
+// documents.json round-trips unchanged.
+type Relation struct {
+	Kind       string         `json:"kind"`
+	From       string         `json:"from,omitempty"`
+	To         string         `json:"to,omitempty"`
+	Text       string         `json:"text,omitempty"`
+	Data       map[string]any `json:"data,omitempty"`
+	Position   int            `json:"position,omitempty"`
+	Archived   bool           `json:"archived,omitempty"`
+	FormerFrom string         `json:"formerFrom,omitempty"`
+	FormerTo   string         `json:"formerTo,omitempty"`
+}
+
+// ID is the relation's identity: its kind and ends.
+func (x Relation) ID() string {
+	return strings.Join([]string{x.Kind, x.From, x.To, x.FormerFrom, x.FormerTo}, "\x00")
 }
 
 func (s *documentState) transaction(write bool, fn func(*documentRecords) error) (err error) {
@@ -95,6 +117,7 @@ func (s *documentState) transaction(write bool, fn func(*documentRecords) error)
 	}
 	return os.Rename(tmp.Name(), path)
 }
+
 func (s *documentState) identify(rows []docRow) error {
 	if len(rows) == 0 {
 		return nil
@@ -125,6 +148,7 @@ func (state *documentRecords) identify(rows []docRow) error {
 	}
 	return nil
 }
+
 func (s *documentState) path(id string) (string, error) {
 	var path string
 	err := s.transaction(false, func(state *documentRecords) error {
@@ -146,6 +170,7 @@ func (s *documentState) path(id string) (string, error) {
 	}
 	return expand(id)
 }
+
 func (s *documentState) move(from, to string) error {
 	return s.transaction(true, func(state *documentRecords) error {
 		for _, doc := range state.Docs {
@@ -170,22 +195,26 @@ func (s *documentState) move(from, to string) error {
 		return nil
 	})
 }
-func (s *documentState) Relations(q ochazuke.RelationQuery) ([]ochazuke.Relation, error) {
-	out := []ochazuke.Relation{}
+
+// Relations lists the stored relations match keeps, by position.
+func (s *documentState) Relations(match func(Relation) bool) ([]Relation, error) {
+	out := []Relation{}
 	err := s.transaction(false, func(state *documentRecords) error {
 		for _, x := range state.Relations {
-			if q.Match(x) {
+			if match == nil || match(x) {
 				out = append(out, x)
 			}
 		}
 		return nil
 	})
-	slices.SortStableFunc(out, func(a, b ochazuke.Relation) int { return a.Position - b.Position })
+	slices.SortStableFunc(out, func(a, b Relation) int { return a.Position - b.Position })
 	return out, err
 }
-func (s *documentState) Put(x ochazuke.Relation) error {
+
+// Put stores x, replacing the relation with the same ID.
+func (s *documentState) Put(x Relation) error {
 	return s.transaction(true, func(state *documentRecords) error {
-		i := slices.IndexFunc(state.Relations, func(old ochazuke.Relation) bool { return old.ID() == x.ID() })
+		i := slices.IndexFunc(state.Relations, func(old Relation) bool { return old.ID() == x.ID() })
 		if i < 0 {
 			state.Relations = append(state.Relations, x)
 		} else {
@@ -195,9 +224,11 @@ func (s *documentState) Put(x ochazuke.Relation) error {
 		return nil
 	})
 }
-func (s *documentState) Remove(x ochazuke.Relation) error {
+
+// Remove deletes the relation with x's ID.
+func (s *documentState) Remove(x Relation) error {
 	return s.transaction(true, func(state *documentRecords) error {
-		state.Relations = slices.DeleteFunc(state.Relations, func(old ochazuke.Relation) bool { return old.ID() == x.ID() })
+		state.Relations = slices.DeleteFunc(state.Relations, func(old Relation) bool { return old.ID() == x.ID() })
 		state.changed = true
 		return nil
 	})
@@ -215,7 +246,31 @@ func (s *documentState) markTrashed(path string) error {
 		return nil
 	})
 }
-func (s *documentState) restore(id, text string) (string, error) {
+
+// trashedDoc is one document o-md moved to the system trash.
+type trashedDoc struct {
+	ID   string `json:"id"`
+	Path string `json:"path"`
+}
+
+func (s *documentState) trashed() ([]trashedDoc, error) {
+	out := []trashedDoc{}
+	err := s.transaction(false, func(state *documentRecords) error {
+		for id, doc := range state.Docs {
+			if doc.Trashed {
+				out = append(out, trashedDoc{ID: id, Path: doc.Path})
+			}
+		}
+		return nil
+	})
+	slices.SortFunc(out, func(a, b trashedDoc) int { return strings.Compare(a.Path, b.Path) })
+	return out, err
+}
+
+// restore brings trashed document id back to its path: from the file
+// found (a file in the system trash, moved back) or else written with
+// text. It never overwrites a file.
+func (s *documentState) restore(id, text string, found func(string) string) (string, error) {
 	var path string
 	err := s.transaction(true, func(state *documentRecords) error {
 		doc, ok := state.Docs[id]
@@ -226,10 +281,17 @@ func (s *documentState) restore(id, text string) (string, error) {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err
 		}
-		if err := writeNewDocument(path, text); err != nil {
-			return err
+		if src := found(path); src != "" {
+			if err := moveDocument(src, path); err != nil {
+				return err
+			}
+			state.rollback = func() error { return moveDocument(path, src) }
+		} else {
+			if err := writeNewDocument(path, text); err != nil {
+				return err
+			}
+			state.rollback = func() error { return os.Remove(path) }
 		}
-		state.rollback = func() error { return os.Remove(path) }
 		doc.Trashed = false
 		state.Docs[id] = doc
 		state.changed = true

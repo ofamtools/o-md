@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"ofam.dev/ochazuke/markdown"
+	"ofam.dev/o-md/internal/mdtext"
 )
 
 // identity is who runs an agent command: the --author given (self
@@ -72,7 +72,7 @@ func selfDeclared(author string) bool { return !isOwner(author) && !paneID.Match
 
 // mayChange is the permission rule: the owner may change any note, anyone
 // else only the notes they wrote.
-func mayChange(caller string, n markdown.Note) error {
+func mayChange(caller string, n mdtext.Note) error {
 	if isOwner(caller) || n.Author == caller {
 		return nil
 	}
@@ -81,16 +81,16 @@ func mayChange(caller string, n markdown.Note) error {
 
 // noteRecord is one line of o-md notes.
 type noteRecord struct {
-	markdown.Note
+	mdtext.Note
 	SelfDeclared bool `json:"self_declared"`
 }
 
 func today() string { return time.Now().Format("2006-01-02") }
 
 // heading is the nearest heading above element e, or "".
-func heading(src string, els []markdown.Element, e int) string {
+func heading(src string, els []mdtext.Element, e int) string {
 	for k := e; k >= 0; k-- {
-		if els[k].Kind == markdown.KindHeading {
+		if els[k].Kind == mdtext.KindHeading {
 			line, _, _ := strings.Cut(src[els[k].Start:els[k].End], "\n")
 			return strings.TrimSpace(strings.TrimLeft(line, "#"))
 		}
@@ -100,11 +100,11 @@ func heading(src string, els []markdown.Element, e int) string {
 
 // location is where a note's item stands: its heading and its ancestor
 // items, " › " between.
-func location(src string, els []markdown.Element, n markdown.Note) string {
+func location(src string, els []mdtext.Element, n mdtext.Note) string {
 	item := els[n.Element].Item
 	var ancestors []string
 	for k := els[item].Item; k >= 0; k = els[k].Item {
-		ancestors = append([]string{markdown.ItemText(src, els[k])}, ancestors...)
+		ancestors = append([]string{mdtext.ItemText(src, els[k])}, ancestors...)
 	}
 	var parts []string
 	if h := heading(src, els, item); h != "" {
@@ -126,8 +126,8 @@ func oneLine(s string, limit int) string {
 // (modelled on the review compose of the older pane tool): per note its place, the item's
 // text and the note's id and line, who wrote it when that is not the
 // sender, then its text indented; one closing line asking for replies.
-func compose(file, src, from string, notes []markdown.Note) string {
-	els := markdown.Elements(src)
+func compose(file, src, from string, notes []mdtext.Note) string {
+	els := mdtext.Elements(src)
 	var b strings.Builder
 	fmt.Fprintf(&b, "Notes on %s", file)
 	if from != "" {
@@ -156,8 +156,8 @@ func compose(file, src, from string, notes []markdown.Note) string {
 }
 
 // openNotes are the notes neither resolved nor (when unsent) sent.
-func openNotes(notes []markdown.Note, unsent bool) []markdown.Note {
-	var out []markdown.Note
+func openNotes(notes []mdtext.Note, unsent bool) []mdtext.Note {
+	var out []mdtext.Note
 	for _, n := range notes {
 		if n.Resolved || unsent && n.Sent {
 			continue
@@ -170,11 +170,11 @@ func openNotes(notes []markdown.Note, unsent bool) []markdown.Note {
 // markSent is src with the notes of ids marked sent.
 func markSent(src string, ids []string) (string, error) {
 	for _, id := range ids {
-		e := markdown.NoteElement(src, id)
+		e := mdtext.NoteElement(src, id)
 		if e < 0 {
 			return "", fmt.Errorf("no note %s", id)
 		}
-		next, err := markdown.SetSent(src, markdown.Elements(src)[e], true)
+		next, err := mdtext.SetSent(src, mdtext.Elements(src)[e], true)
 		if err != nil {
 			return "", err
 		}
@@ -184,8 +184,8 @@ func markSent(src string, ids []string) (string, error) {
 }
 
 // noteByID is the note with id, or an error naming the ids there are.
-func noteByID(src, id string) (markdown.Note, error) {
-	notes := markdown.Notes(src)
+func noteByID(src, id string) (mdtext.Note, error) {
+	notes := mdtext.Notes(src)
 	for _, n := range notes {
 		if n.ID == id {
 			return n, nil
@@ -196,14 +196,14 @@ func noteByID(src, id string) (markdown.Note, error) {
 		ids = append(ids, n.ID)
 	}
 	if len(ids) == 0 {
-		return markdown.Note{}, fmt.Errorf("no note %s: the file has no notes", id)
+		return mdtext.Note{}, fmt.Errorf("no note %s: the file has no notes", id)
 	}
-	return markdown.Note{}, fmt.Errorf("no note %s; the notes are %s", id, strings.Join(ids, ", "))
+	return mdtext.Note{}, fmt.Errorf("no note %s; the notes are %s", id, strings.Join(ids, ", "))
 }
 
 // deleteNote is src without note n's lines.
-func deleteNote(src string, n markdown.Note) string {
-	e := markdown.Elements(src)[n.Element]
+func deleteNote(src string, n mdtext.Note) string {
+	e := mdtext.Elements(src)[n.Element]
 	start, end := e.Start, e.End
 	if end < len(src) {
 		end++
@@ -215,18 +215,18 @@ func deleteNote(src string, n markdown.Note) string {
 
 // editNote is src with note n's text replaced (its head kept, its sent
 // marker cleared: the text is no longer what was sent).
-func editNote(src string, n markdown.Note, text string) (string, error) {
-	clean, err := markdown.CleanNote(text)
+func editNote(src string, n mdtext.Note, text string) (string, error) {
+	clean, err := mdtext.CleanNote(text)
 	if err != nil {
 		return "", err
 	}
-	els := markdown.Elements(src)
+	els := mdtext.Elements(src)
 	e := els[n.Element]
-	src, err = markdown.SetSent(src, e, false)
+	src, err = mdtext.SetSent(src, e, false)
 	if err != nil {
 		return "", err
 	}
-	e = markdown.Elements(src)[n.Element]
+	e = mdtext.Elements(src)[n.Element]
 	raw := src[e.Start:e.End]
 	first, _, _ := strings.Cut(raw, "\n")
 	k := strings.IndexByte(first, '>')
