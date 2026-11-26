@@ -36,12 +36,14 @@ var subcommands = map[string]struct {
 	"check":   {(*cli).check, "o-md check FILE --item MATCH"},
 	"uncheck": {(*cli).uncheck, "o-md uncheck FILE --item MATCH"},
 	"send":    {(*cli).send, "o-md send FILE --pane ID [--now] [--dry-run]"},
+	"render":  {(*cli).render, "o-md render ID|PATH|- [--out FILE] [--title TITLE]   the document as a standalone HTML page (--out: write FILE, print its path)"},
+	"open":    {(*cli).open, "o-md open ID|PATH|- [--no-render] [--title TITLE]   render the document and open it in the web viewer ($BROWSER)"},
 	"catalog": {(*cli).catalog, "o-md catalog                         the extension manifest (JSON) a host mounts"},
 	"query":   {(*cli).query, "o-md query [TEXT]                    the documents as {\"items\": [...], \"total\": n} (read-only)"},
 }
 
 // subcommandOrder is the order usage lists them in.
-var subcommandOrder = []string{"list", "show", "read", "new", "create", "rename", "move", "archive", "restore", "trash", "scratch", "notes", "note", "check", "uncheck", "send", "catalog", "query"}
+var subcommandOrder = []string{"list", "show", "read", "new", "create", "rename", "move", "archive", "restore", "trash", "scratch", "notes", "note", "check", "uncheck", "send", "render", "open", "catalog", "query"}
 
 func usageText() string {
 	var b strings.Builder
@@ -64,6 +66,8 @@ type cli struct {
 	st     *Store
 	stdin  io.Reader
 	stdout io.Writer
+	// browse shows a file in the web viewer (tests replace it).
+	browse func(target string) error
 }
 
 // splitDataArgs removes --data DIR (before or after the subcommand).

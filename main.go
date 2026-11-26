@@ -57,7 +57,7 @@ func newOdenApp(argv []string, dataFlag string, stdin io.Reader, stdout, stderr 
 			st.Roots = roots
 		}
 		st.HideArchived = set.Bool("docs.hide-archived", true)
-		return &cli{st: st, stdin: stdin, stdout: stdout}
+		return &cli{st: st, stdin: stdin, stdout: stdout, browse: systemBrowse}
 	}
 	wrapSub := func(name string, fn func(c *cli, a []string) error, usage string) func(*oden.Ctx) error {
 		return func(oc *oden.Ctx) error {
@@ -147,6 +147,8 @@ func newOdenApp(argv []string, dataFlag string, stdin io.Reader, stdout, stderr 
 		oden.Command{Name: "check", Summary: "check a checklist item in a document", Usage: "FILE --item MATCH", Handle: wrapSub("check", (*cli).check, subcommands["check"].usage)},
 		oden.Command{Name: "uncheck", Summary: "uncheck a checklist item in a document", Usage: "FILE --item MATCH", Handle: wrapSub("uncheck", (*cli).uncheck, subcommands["uncheck"].usage)},
 		oden.Command{Name: "send", Summary: "send a document's notes to a pane", Usage: "FILE --pane ID [--now] [--dry-run]", Handle: wrapSub("send", (*cli).send, subcommands["send"].usage)},
+		oden.Command{Name: "render", Summary: "render a document as a standalone HTML page", Usage: "ID|PATH|- [--out FILE] [--title TITLE]", Handle: wrapSub("render", (*cli).render, subcommands["render"].usage)},
+		oden.Command{Name: "open", Summary: "render a document and open it in the web viewer", Usage: "ID|PATH|- [--no-render] [--title TITLE]", Handle: wrapSub("open", (*cli).open, subcommands["open"].usage)},
 		oden.Command{
 			Name:    "tutorial",
 			Summary: "build deterministic tutorial guides and VHS recordings",

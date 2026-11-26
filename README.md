@@ -74,6 +74,23 @@ or delete it. `send` uses `mtm agent enqueue`: the prompt is typed when the agen
 works, never over a prompt it waits on; with `--now` a pane that is not at rest refuses too. `--dry-run` prints the
 prompt without sending. Sent notes are marked so they are not sent twice.
 
+### Web viewer
+
+```sh
+o-md render ID|PATH|- [--out FILE] [--title TITLE]   # the document as a standalone HTML page
+o-md open ID|PATH|- [--no-render] [--title TITLE]    # render it and open it in the browser
+```
+
+`render` prints the page, or with `--out FILE` writes it and prints FILE.
+The page carries its own styles (light and dark) and its relative links and
+images point at the document's directory, so it reads the same wherever it
+is written. `open` renders under `DATA/rendered/` (one page per document,
+replaced each time) and starts `$BROWSER`, else `open` / `xdg-open`; it
+prints the path it opened. `--no-render` opens the named file as it is, so
+the two steps also run apart:
+`o-md open --no-render "$(o-md render DOC --out page.html)"`. In the browser
+`g w` opens the focused document the same way.
+
 ### Editor keys
 
 | Keys | Action |

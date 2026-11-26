@@ -126,6 +126,7 @@ type Env struct {
 	FS       pathpicker.FS
 	Cwd      string
 	Getenv   func(string) string
+	Self     string // this program, run for verbs that leave the TUI (doc.web)
 	Match    table.MatchMode
 	Ratio    float64
 	StackW   int
@@ -166,6 +167,10 @@ func newEnv(st *Store, cfg Config) *Env {
 	}
 	if env.Getenv == nil {
 		env.Getenv = os.Getenv
+	}
+	env.Self = "o-md"
+	if self, err := os.Executable(); err == nil {
+		env.Self = self
 	}
 	set := cfg.Settings
 	if set == nil {
@@ -249,6 +254,7 @@ func commandSpecs() []core.CommandSpec {
 		user("doc.trash", "Move the document to the system trash (asks again)"),
 		user("doc.restore", "Bring a trashed document back from the system trash"),
 		user("doc.edit", "Open the document in $VISUAL / $EDITOR (else vi)"),
+		user("doc.web", "Render the document and open it in the web viewer"),
 		user("file.open", "Browse for a Markdown file to read"),
 		user("palette.open", "Open the command palette"),
 		user("help.open", "Show the active key bindings"),
@@ -282,6 +288,7 @@ func commandSpecs() []core.CommandSpec {
 		internal(form.CmdCancel, "Discard the form"),
 		internal("clipboard.done", "Clipboard copy finished"),
 		internal("editor.done", "The editor exited"),
+		internal("viewer.done", "The web viewer was started"),
 	}
 	for _, sp := range markdown.Specs() {
 		sp.Tags = append(slices.Clone(sp.Tags), "user")
@@ -356,6 +363,7 @@ func defaultBindings() []core.Binding {
 		b("normal", "d d", "doc.trash", "trash"),
 		b("normal", "g u", "doc.restore", "restore from trash"),
 		b("normal", "e", "doc.edit", "edit in $EDITOR"),
+		b("normal", "g w", "doc.web", "open in the web viewer"),
 		b("normal", "ctrl+o", "file.open", "open file"),
 		b("normal", ":", "palette.open", "commands"),
 		b("normal", "?", "help.open", "help"),
@@ -767,6 +775,24 @@ func newEngine(env *Env) *core.Engine {
 			a.warn("editor: " + err.Error())
 		} else {
 			a.note("back from the editor; reloaded")
+		}
+		return s, nil
+	})
+
+	// doc.web runs this program's own `open` verb, so the TUI and the CLI
+	// share one path to the web viewer.
+	h("doc.web", func(s core.State, a *App, c core.Command) (core.State, []core.Effect) {
+		row, ok := a.focusedDoc()
+		if !ok {
+			a.warn("no document under the cursor")
+			return s, nil
+		}
+		a.info("opening " + filepath.Base(row.Path) + " in the web viewer")
+		return s, []core.Effect{core.ExecEffect{Name: env.Self, Args: []string{"--data", env.St.dataDir(), "open", row.Path}, Slot: "viewer", Command: "viewer.done"}}
+	})
+	h("viewer.done", func(s core.State, a *App, c core.Command) (core.State, []core.Effect) {
+		if err, _ := c.Args["error"].(error); err != nil {
+			a.warn("web viewer: " + err.Error())
 		}
 		return s, nil
 	})

@@ -93,6 +93,12 @@ func docCommands() []core.CommandSpec {
 		cmd("notes", "notes", "The document's notes as JSON Lines (or --format prompt)", doc),
 		cmd("check", "check", "Check the first checklist item holding ITEM", doc, str("item", true, "Text of the item")),
 		cmd("uncheck", "uncheck", "Uncheck the first checklist item holding ITEM", doc, str("item", true, "Text of the item")),
+		cmd("render", "render", "Render the document as a standalone HTML page (printed, or written to OUT)", doc,
+			core.ParamSpec{Name: "out", Type: core.ParamPath, Description: "The HTML file to write (default: print the page)"},
+			str("title", false, "The page title (default: the first heading)")),
+		cmd("open", "open", "Render the document and open it in the web viewer", doc,
+			core.ParamSpec{Name: "no-render", Type: core.ParamBool, Description: "Open the named file as it is (an already rendered page)"},
+			str("title", false, "The page title (default: the first heading)")),
 	}
 }
 
