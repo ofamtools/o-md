@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -10,13 +11,22 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 )
 
 // The web viewer is two verbs that compose: render writes a document as a
 // standalone HTML page (render.go), and open shows a file in the browser.
 // `o-md open DOC` is both; `o-md open --no-render FILE` is only the second,
 // so `o-md open --no-render "$(o-md render DOC --out page.html)"` is the
-// same pipeline by hand.
+// same pipeline by hand. When the running mtm daemon already serves the
+// document's live page, open shows that instead and writes nothing.
+
+// useDaemonSetting (default true) lets open reuse the mtm daemon's page;
+// $O_MD_STATIC and --static turn it off for one environment or one run.
+const useDaemonSetting = "web.useDaemon"
+
+// daemonTimeout bounds the daemon lookup, so open is never slow without one.
+const daemonTimeout = 500 * time.Millisecond
 
 // webDoc reads the document word names: "-" is standard input, anything
 // else an id or a path.
@@ -82,11 +92,12 @@ func (c *cli) render(in []string) error {
 	return err
 }
 
-// open shows a document in the web viewer and prints the path it opened:
-// the document's rendered page, or with --no-render the named file as it
-// is (a page render already wrote).
+// open shows a document in the web viewer and prints what it opened: the
+// mtm daemon's URL for the document when the daemon serves it, else the
+// document's rendered page, or with --no-render the named file as it is
+// (a page render already wrote).
 func (c *cli) open(in []string) error {
-	a, err := parseArgs(in, "no-render")
+	a, err := parseArgs(in, "no-render", "static")
 	if err != nil {
 		return err
 	}
@@ -95,8 +106,11 @@ func (c *cli) open(in []string) error {
 		return err
 	}
 	view := c.rendered
-	if a.has("no-render") {
+	switch {
+	case a.has("no-render"):
 		view = c.existing
+	case !a.has("static") && word != stdinWord && c.useDaemon():
+		view = c.live
 	}
 	target, err := view(word, a.flags["title"])
 	if err != nil {
@@ -118,6 +132,49 @@ func (c *cli) rendered(word, title string) (string, error) {
 	}
 	path := c.st.renderedPath(d)
 	return path, saveLazy(path, html)
+}
+
+// useDaemon reports whether open may ask the mtm daemon for a live page:
+// there is a lookup, and neither web.useDaemon nor $O_MD_STATIC says no.
+func (c *cli) useDaemon() bool {
+	if c.daemonURL == nil || c.static {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(c.st.getenv("O_MD_STATIC"))) {
+	case "", "0", "false", "no", "off":
+		return true
+	}
+	return false
+}
+
+// live is the mtm daemon's URL for the document word names; with no
+// daemon serving it, the rendered page.
+func (c *cli) live(word, title string) (string, error) {
+	if path, err := c.st.Resolve(word); err == nil && exists(path) {
+		if url, ok := c.daemonURL(path); ok {
+			return url, nil
+		}
+	}
+	return c.rendered(word, title)
+}
+
+// mtmDaemonWebURL asks mtm for the running daemon's URL of the file at
+// absPath (`mtm web url`, which asks the daemon's socket). No mtm, no
+// daemon, a slow answer or anything that is not a URL is "none".
+func mtmDaemonWebURL(absPath string) (string, bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), daemonTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, mtm(), "web", "url", absPath)
+	cmd.WaitDelay = daemonTimeout
+	out, err := cmd.Output()
+	if err != nil {
+		return "", false
+	}
+	url := strings.TrimSpace(string(out))
+	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
+		return "", false
+	}
+	return url, true
 }
 
 // existing is the file word names, which must be there; it has its own

@@ -162,6 +162,109 @@ func TestOpenCommand(t *testing.T) {
 	}
 }
 
+// open reuses the mtm daemon's page when there is one, and every way of
+// saying "static" skips the lookup.
+func TestOpenDaemon(t *testing.T) {
+	c, out, opened, root := viewerCLI(t, "# Piped\n")
+	body := "# Plan\n"
+	row, err := c.st.Create("plan", root, &body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const live = "http://127.0.0.1:7777/md?path=plan"
+	var asked []string
+	serving := true
+	c.daemonURL = func(path string) (string, bool) {
+		asked = append(asked, path)
+		if !serving {
+			return "", false
+		}
+		return live, true
+	}
+	rendered := filepath.Join(c.st.dataDir(), "rendered")
+	open := func(args ...string) string {
+		t.Helper()
+		out.Reset()
+		if err := c.open(args); err != nil {
+			t.Fatal(err)
+		}
+		got := strings.TrimSpace(out.String())
+		if last := (*opened)[len(*opened)-1]; last != got {
+			t.Fatalf("open %v opened %q but printed %q", args, last, got)
+		}
+		return got
+	}
+	static := func(what, got string, asks int) {
+		t.Helper()
+		if filepath.Dir(got) != rendered || !exists(got) || len(asked) != asks {
+			t.Fatalf("%s: opened %q, asked the daemon %v (want %d asks)", what, got, asked, asks)
+		}
+	}
+
+	// A serving daemon: its URL by id or by path, and no page is written.
+	for _, word := range []string{row.ID, row.Path} {
+		if got := open(word); got != live {
+			t.Fatalf("open %s = %q, want %q", word, got, live)
+		}
+	}
+	if len(asked) != 2 || asked[0] != row.Path || asked[1] != row.Path || exists(rendered) {
+		t.Fatalf("asked = %v, rendered dir exists = %v", asked, exists(rendered))
+	}
+
+	// No daemon: the rendered page.
+	serving = false
+	static("no daemon", open(row.Path), 3)
+	serving = true
+
+	// --static, the setting, $O_MD_STATIC, standard input and --no-render
+	// never ask.
+	static("--static", open("--static", row.Path), 3)
+	c.static = true
+	static("web.useDaemon off", open(row.Path), 3)
+	c.static = false
+	c.st.Env = func(k string) (string, bool) { return map[string]string{"O_MD_STATIC": "1"}[k], k == "O_MD_STATIC" }
+	static("O_MD_STATIC=1", open(row.Path), 3)
+	c.st.Env = func(k string) (string, bool) { return map[string]string{"O_MD_STATIC": "0"}[k], k == "O_MD_STATIC" }
+	if got := open(row.Path); got != live {
+		t.Fatalf("O_MD_STATIC=0 = %q, want %q", got, live)
+	}
+	static("stdin", open("-"), 4)
+	if got := open("--no-render", row.Path); got != row.Path || len(asked) != 4 {
+		t.Fatalf("--no-render = %q, asked %v", got, asked)
+	}
+
+	// A missing document is still an error, not a question for the daemon.
+	if err := c.open([]string{filepath.Join(root, "nosuch.md")}); err == nil || len(asked) != 4 {
+		t.Fatalf("open of a missing file: %v, asked %v", err, asked)
+	}
+}
+
+func TestMtmDaemonWebURL(t *testing.T) {
+	fake := filepath.Join(t.TempDir(), "mtm")
+	t.Setenv("O_MD_MTM", fake)
+	for _, tc := range []struct {
+		script, want string
+		ok           bool
+	}{
+		{`echo "  http://127.0.0.1:7777/md?path=$3  "`, "http://127.0.0.1:7777/md?path=/d/a.md", true},
+		{`echo https://host/md`, "https://host/md", true},
+		{`echo http://stale/md; exit 1`, "", false},
+		{`echo no daemon running`, "", false},
+		{`exec sleep 5`, "", false},
+	} {
+		if err := os.WriteFile(fake, []byte("#!/bin/sh\n"+tc.script+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if got, ok := mtmDaemonWebURL("/d/a.md"); got != tc.want || ok != tc.ok {
+			t.Errorf("%s: %q %v, want %q %v", tc.script, got, ok, tc.want, tc.ok)
+		}
+	}
+	t.Setenv("O_MD_MTM", fake+"-missing")
+	if got, ok := mtmDaemonWebURL("/d/a.md"); ok {
+		t.Errorf("no mtm: %q", got)
+	}
+}
+
 func TestBrowserCommand(t *testing.T) {
 	env := func(v string) func(string) string { return func(string) string { return v } }
 	for _, tc := range []struct{ platform, browser, want string }{
@@ -191,7 +294,19 @@ func TestWebViewerSurfaces(t *testing.T) {
 	t.Cleanup(func() { browseRun = old })
 	t.Setenv("BROWSER", "viewer")
 
+	// mtm is a script here, never the real one: first one with no daemon.
 	tmp := t.TempDir()
+	fake := filepath.Join(tmp, "mtm")
+	fakeMtm := func(script string) {
+		t.Helper()
+		if err := os.WriteFile(fake, []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fakeMtm("exit 1")
+	t.Setenv("O_MD_MTM", fake)
+	t.Setenv("O_MD_STATIC", "")
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(tmp, "config"))
 	doc := filepath.Join(tmp, "note.md")
 	if err := os.WriteFile(doc, []byte("# Note\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -208,6 +323,28 @@ func TestWebViewerSurfaces(t *testing.T) {
 	target := strings.TrimSpace(out.String())
 	if len(started) != 1 || strings.Join(started[0], " ") != "viewer "+target || !exists(target) {
 		t.Fatalf("started = %v, printed %q", started, target)
+	}
+
+	// A daemon that serves the document: its URL is opened and printed.
+	fakeMtm(`[ "$1 $2" = "web url" ] && echo "http://127.0.0.1:7777/md?path=$3"`)
+	out.Reset()
+	if code := run([]string{"--data", data, "open", doc}, strings.NewReader(""), &out, &errBuf); code != 0 {
+		t.Fatalf("open exited %d: %s", code, errBuf.String())
+	}
+	live := "http://127.0.0.1:7777/md?path=" + doc
+	if strings.TrimSpace(out.String()) != live || len(started) != 2 || strings.Join(started[1], " ") != "viewer "+live {
+		t.Fatalf("started = %v, printed %q, want %q", started, out.String(), live)
+	}
+	// "web.useDaemon": false in settings.json: the static page again.
+	if err := os.MkdirAll(configDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(configDir(), "settings.json"), []byte(`{"web.useDaemon": false}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := run([]string{"--data", data, "open", doc}, strings.NewReader(""), &out, &errBuf); code != 0 || strings.TrimSpace(out.String()) != target {
+		t.Fatalf("open with web.useDaemon off exited %d, printed %q, want %q", code, out.String(), target)
 	}
 
 	cli := map[string]string{}

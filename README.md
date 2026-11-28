@@ -78,7 +78,7 @@ prompt without sending. Sent notes are marked so they are not sent twice.
 
 ```sh
 o-md render ID|PATH|- [--out FILE] [--title TITLE]   # the document as a standalone HTML page
-o-md open ID|PATH|- [--no-render] [--title TITLE]    # render it and open it in the browser
+o-md open ID|PATH|- [--no-render] [--static] [--title TITLE]   # open it in the browser
 ```
 
 `render` prints the page, or with `--out FILE` writes it and prints FILE.
@@ -90,6 +90,13 @@ prints the path it opened. `--no-render` opens the named file as it is, so
 the two steps also run apart:
 `o-md open --no-render "$(o-md render DOC --out page.html)"`. In the browser
 `g w` opens the focused document the same way.
+
+When the running `mtm` daemon serves the document's live page
+(`mtm web url FILE` answers within half a second), `open` shows that URL
+instead, prints it, and writes no page. With no daemon it falls back to the
+rendered page. `--static`, `O_MD_STATIC=1` or `"web.useDaemon": false` in
+`settings.json` always renders the static page; standard input and
+`--no-render` never ask the daemon.
 
 ### Editor keys
 
