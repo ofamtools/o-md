@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added: `o-md open` reuses the running `mtm` daemon's live page: when `mtm web url FILE` answers a URL within 500ms, `open` shows and prints that URL and writes no static page; otherwise it renders as before. Opt out with `--static`, `O_MD_STATIC=1` or the `web.useDaemon` setting (default `true`). Standard input, `--no-render` and `render` are unchanged.
 - Added: `o-md render ID|PATH|- [--out FILE] [--title TITLE]` writes a document as one standalone HTML page (inline styles, light and dark, relative links and images made absolute, raw HTML left out): printed, or with `--out` written to FILE with the path printed.
 - Added: `o-md open ID|PATH|- [--no-render] [--title TITLE]` renders the document under `DATA/rendered/` (one page per document, replaced on each open) and opens it in the web viewer: `$BROWSER`, else `open` / `xdg-open`. `--no-render` opens the named file as it is, so `o-md open --no-render "$(o-md render DOC --out page.html)"` is the same pipeline by hand. Both are catalog commands (`md.document.render`, `md.document.open`), and the browser's `g w` (`doc.web`) runs `open` on the focused document.
 - Added: 13 hidden default key rows from the run-3 key picker in a new embedded `bindings.json`, loaded into the default layer after the Go rows (a user's `bindings.json` overrides them), on `doc`: `f` add-to-project, `m` check, `s` edit-in-pane, `t` get, `C` history, `D` list, `[` move, `F` notes, `ctrl+s` rename, `ctrl+z` reopen, `alt+j` send-to-note, `alt+m` send-to-pane, `*` set. No existing row changed. None held back.

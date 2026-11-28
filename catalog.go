@@ -98,6 +98,7 @@ func docCommands() []core.CommandSpec {
 			str("title", false, "The page title (default: the first heading)")),
 		cmd("open", "open", "Render the document and open it in the web viewer", doc,
 			core.ParamSpec{Name: "no-render", Type: core.ParamBool, Description: "Open the named file as it is (an already rendered page)"},
+			core.ParamSpec{Name: "static", Type: core.ParamBool, Description: "Always render a static page; do not reuse the mtm daemon's live page"},
 			str("title", false, "The page title (default: the first heading)")),
 	}
 }

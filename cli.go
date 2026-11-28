@@ -37,7 +37,7 @@ var subcommands = map[string]struct {
 	"uncheck": {(*cli).uncheck, "o-md uncheck FILE --item MATCH"},
 	"send":    {(*cli).send, "o-md send FILE --pane ID [--now] [--dry-run]"},
 	"render":  {(*cli).render, "o-md render ID|PATH|- [--out FILE] [--title TITLE]   the document as a standalone HTML page (--out: write FILE, print its path)"},
-	"open":    {(*cli).open, "o-md open ID|PATH|- [--no-render] [--title TITLE]   render the document and open it in the web viewer ($BROWSER)"},
+	"open":    {(*cli).open, "o-md open ID|PATH|- [--no-render] [--static] [--title TITLE]   open the document in the web viewer: mtm's live page when its daemon serves it, else a rendered page (--static: always)"},
 	"catalog": {(*cli).catalog, "o-md catalog                         the extension manifest (JSON) a host mounts"},
 	"query":   {(*cli).query, "o-md query [TEXT]                    the documents as {\"items\": [...], \"total\": n} (read-only)"},
 }
@@ -68,6 +68,11 @@ type cli struct {
 	stdout io.Writer
 	// browse shows a file in the web viewer (tests replace it).
 	browse func(target string) error
+	// daemonURL answers the running mtm daemon's page for a document, when
+	// it serves one (nil: none; tests replace it).
+	daemonURL func(absPath string) (string, bool)
+	// static is web.useDaemon turned off: open never asks the daemon.
+	static bool
 }
 
 // splitDataArgs removes --data DIR (before or after the subcommand).

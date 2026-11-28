@@ -153,6 +153,7 @@ var defaultSettings = map[string]any{
 	"listRatio":          0.45,                                    // list share of the split, 0.2 to 0.8
 	"stackWidth":         100,                                     // below this width the reader stacks under the list
 	"clipboard":          true,                                    // copy yanks to the system clipboard
+	useDaemonSetting:     true,                                    // open reuses the running mtm daemon's live page ($O_MD_STATIC=1 also turns it off)
 }
 
 var modes = []core.Mode{{Name: "normal"}, {Name: "input"}, {Name: "palette"}, {Name: "files"}, {Name: "help"}, {Name: "form"}, {Name: "choose"}}
