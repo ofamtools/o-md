@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- Fixed: the reader draws GFM Markdown tables as aligned grids instead of their source pipes (ochazuke gained table rendering in v1.14.0; o-md was pinned to v1.1.0).
-- Fixed: `o-md --version` and the catalog report `1.3.0`, not the stale `0.3.0`.
-- Deps: ochazuke v1.25.0 (from v1.1.0) and oden v1.1.0. ochazuke removed `core.Binding.Hidden`, so help lists every bound row; o-md had no hidden rows.
+- Fixed: the reader draws GFM Markdown tables as aligned grids instead of their source pipes, and keeps a sticky header when scrolled inside a table (ochazuke v1.25.1).
+- Fixed: `o-md --version` and the catalog report `1.3.1`, not the stale `0.3.0`.
+- Deps: ochazuke v1.25.1 (from v1.1.0) and oden v1.1.0. ochazuke removed `core.Binding.Hidden`, so help lists every bound row; o-md had no hidden rows.
 - Added: `o-md open` reuses the running `mtm` daemon's live page: when `mtm web url FILE` answers a URL within 500ms, `open` shows and prints that URL and writes no static page; otherwise it renders as before. Opt out with `--static`, `O_MD_STATIC=1` or the `web.useDaemon` setting (default `true`). Standard input, `--no-render` and `render` are unchanged.
 - Added: `o-md render ID|PATH|- [--out FILE] [--title TITLE]` writes a document as one standalone HTML page (inline styles, light and dark, relative links and images made absolute, raw HTML left out): printed, or with `--out` written to FILE with the path printed.
 - Added: `o-md open ID|PATH|- [--no-render] [--title TITLE]` renders the document under `DATA/rendered/` (one page per document, replaced on each open) and opens it in the web viewer: `$BROWSER`, else `open` / `xdg-open`. `--no-render` opens the named file as it is, so `o-md open --no-render "$(o-md render DOC --out page.html)"` is the same pipeline by hand. Both are catalog commands (`md.document.render`, `md.document.open`), and the browser's `g w` (`doc.web`) runs `open` on the focused document.

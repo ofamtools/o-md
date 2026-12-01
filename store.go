@@ -31,7 +31,7 @@ const (
 )
 
 // Version is o-md's version.
-const Version = "1.3.0"
+const Version = "1.3.1"
 
 // defaultRoots are docs.roots' default.
 var defaultRoots = []string{"~/hub/o-plans", "~/claude/docs"}
