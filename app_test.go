@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"ofam.dev/ochazuke/core"
+	"ofam.dev/ochazuke/tutorial"
+	"ofam.dev/ochazuke/ui"
 	"ofam.dev/ochazuke/widgets/table"
 )
 
@@ -190,5 +192,29 @@ func TestTUIActionsAndReadline(t *testing.T) {
 	}
 	if !hasExec {
 		t.Fatalf("expected ExecEffect from e, got %+v", sh.LastEffects)
+	}
+}
+
+// A GFM table in a document reaches the reader as an aligned grid, not as
+// its source pipes.
+func TestReaderRendersGFMTable(t *testing.T) {
+	st, root := testStore(t)
+	body := "# Fruit\n\n| Name | Count |\n| --- | ---: |\n| apple | 3 |\n| banana | 12 |\n"
+	if _, err := st.Create("fruit", root, &body); err != nil {
+		t.Fatal(err)
+	}
+	env := newEnv(st, Config{Cwd: root, Getenv: func(string) string { return "" }})
+	sh := newShell(env, "")
+	newDriver(sh, 120, 32)
+
+	frame, _ := ui.Render(env.view(sh.State), env.Theme, nodeReader, 120, 32)
+	screen := tutorial.StripANSI(frame.ANSI)
+	for _, want := range []string{"Name   │ Count", "─┼─", "apple  │     3", "banana │    12"} {
+		if !strings.Contains(screen, want) {
+			t.Errorf("reader frame lacks %q:\n%s", want, screen)
+		}
+	}
+	if strings.Contains(screen, "| ---") || strings.Contains(screen, "| apple") {
+		t.Errorf("reader frame shows the table's source pipes:\n%s", screen)
 	}
 }
