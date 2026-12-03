@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Deps: ochazuke v1.31.0 (from v1.25.1); oden stays v1.1.0. No code break: o-md already held its list (`table.Model`) and reader (`markdown.Model`) and drew them from the model, so the library's view cache does not freeze them. New `TestViewsScrollAndSelect` checks that `j`/`G` move the list, the reader and the `?` window and change the drawn frame.
+- Changed: `Version` is a `var`, set by `-ldflags "-X main.Version=..."`; a plain `go build` reports the VCS revision (or `dev`) instead of the fixed `1.3.1`.
 - Fixed: the reader draws GFM Markdown tables as aligned grids instead of their source pipes, and keeps a sticky header when scrolled inside a table (ochazuke v1.25.1).
 - Fixed: `o-md --version` and the catalog report `1.3.1`, not the stale `0.3.0`.
 - Deps: ochazuke v1.25.1 (from v1.1.0) and oden v1.1.0. ochazuke removed `core.Binding.Hidden`, so help lists every bound row; o-md had no hidden rows.
