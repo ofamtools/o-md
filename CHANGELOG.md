@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.4.0
 
 - Deps: ochazuke v1.31.0 (from v1.25.1); oden stays v1.1.0. No code break: o-md already held its list (`table.Model`) and reader (`markdown.Model`) and drew them from the model, so the library's view cache does not freeze them. New `TestViewsScrollAndSelect` checks that `j`/`G` move the list, the reader and the `?` window and change the drawn frame.
 - Changed: `Version` is a `var`, set by `-ldflags "-X main.Version=..."`; a plain `go build` reports the VCS revision (or `dev`) instead of the fixed `1.3.1`.
