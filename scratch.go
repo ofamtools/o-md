@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"ofam.dev/o-md/internal/mdtext"
+	"ofam.dev/o-md/subsystems/documents"
 )
 
 // dataDir is where o-md keeps its data: --data, else $O_MD_DATA, else
@@ -47,17 +47,17 @@ func newScratchPath(data string, now time.Time) string {
 }
 
 func exists(path string) bool {
-	_, err := os.Stat(path)
+	_, err := documents.NewFiles().Stat(path)
 	return err == nil
 }
 
 // saveLazy writes text to path, making its directory first: a scratch
 // buffer exists on disk only once something is written to it.
 func saveLazy(path, text string) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := documents.NewFiles().Mkdir(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return mdtext.WriteFile(path, text)
+	return documents.NewFiles().Write(path, []byte(text))
 }
 
 // scratchFile is one scratch buffer as o-md scratch lists it.
@@ -70,12 +70,12 @@ type scratchFile struct {
 
 // scratchFileAt is the scratch buffer in the file at path.
 func scratchFileAt(path string) (scratchFile, error) {
-	info, err := os.Stat(path)
+	info, err := documents.NewFiles().Stat(path)
 	if err != nil {
 		return scratchFile{}, err
 	}
 	f := scratchFile{Path: path, Modified: info.ModTime(), Size: info.Size()}
-	if b, err := os.ReadFile(path); err == nil {
+	if b, err := documents.NewFiles().Read(path); err == nil {
 		for _, line := range strings.Split(string(b), "\n") {
 			if t := strings.TrimSpace(line); t != "" {
 				f.First = t
@@ -88,7 +88,7 @@ func scratchFileAt(path string) (scratchFile, error) {
 
 // scratchFiles lists the scratch buffers, newest first.
 func scratchFiles(data string) ([]scratchFile, error) {
-	entries, err := os.ReadDir(scratchDir(data))
+	entries, err := documents.NewFiles().ReadDir(scratchDir(data))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}

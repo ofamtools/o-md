@@ -1,0 +1,101 @@
+[
+  {
+    "mode": "normal",
+    "title": "Document list",
+    "chain": [
+      {
+        "scope": "list"
+      },
+      {
+        "scope": "app"
+      }
+    ]
+  },
+  {
+    "mode": "normal",
+    "title": "Markdown reader (tab / enter)",
+    "chain": [
+      {
+        "scope": "markdown"
+      },
+      {
+        "scope": "app"
+      }
+    ]
+  },
+  {
+    "mode": "input",
+    "title": "Filter input (/)",
+    "chain": [
+      {
+        "scope": "list"
+      },
+      {
+        "scope": "app"
+      }
+    ]
+  },
+  {
+    "mode": "palette",
+    "title": "Command palette (:)",
+    "chain": [
+      {
+        "scope": "palette"
+      },
+      {
+        "scope": "app"
+      }
+    ]
+  },
+  {
+    "mode": "choose",
+    "title": "Root / restore / relation picker",
+    "chain": [
+      {
+        "scope": "choose"
+      },
+      {
+        "scope": "app"
+      }
+    ]
+  },
+  {
+    "mode": "files",
+    "title": "File picker (ctrl+o)",
+    "chain": [
+      {
+        "scope": "pathpicker.file"
+      },
+      {
+        "scope": "files"
+      },
+      {
+        "scope": "app"
+      }
+    ]
+  },
+  {
+    "mode": "form",
+    "title": "Universal property form",
+    "chain": [
+      {
+        "scope": "form"
+      },
+      {
+        "scope": "app"
+      }
+    ]
+  },
+  {
+    "mode": "help",
+    "title": "Help",
+    "chain": [
+      {
+        "scope": "help"
+      },
+      {
+        "scope": "app"
+      }
+    ]
+  }
+]

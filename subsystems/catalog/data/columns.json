@@ -1,0 +1,92 @@
+[
+  {
+    "Key": "title",
+    "Title": "Title",
+    "Width": 22,
+    "Align": ""
+  },
+  {
+    "Key": "folder",
+    "Title": "Folder",
+    "Width": 6,
+    "Align": ""
+  },
+  {
+    "Key": "modified",
+    "Title": "Modified",
+    "Width": 16,
+    "Align": ""
+  },
+  {
+    "Key": "tasks",
+    "Title": "☐",
+    "Width": 3,
+    "Align": "right"
+  },
+  {
+    "Key": "notes",
+    "Title": "✎",
+    "Width": 2,
+    "Align": "right"
+  },
+  {
+    "Key": "path",
+    "Title": "path"
+  },
+  {
+    "Key": "root",
+    "Title": "root"
+  },
+  {
+    "Key": "archived",
+    "Title": "archived"
+  },
+  {
+    "Key": "open_tasks",
+    "Title": "open_tasks"
+  },
+  {
+    "Key": "open_notes",
+    "Title": "open_notes"
+  },
+  {
+    "Key": "id",
+    "Title": "id"
+  },
+  {
+    "Key": "kind",
+    "Title": "kind"
+  },
+  {
+    "Key": "createdAt",
+    "Title": "createdAt"
+  },
+  {
+    "Key": "updatedAt",
+    "Title": "updatedAt"
+  },
+  {
+    "Key": "starStatus",
+    "Title": "starStatus"
+  },
+  {
+    "Key": "pinStatus",
+    "Title": "pinStatus"
+  },
+  {
+    "Key": "markStatus",
+    "Title": "markStatus"
+  },
+  {
+    "Key": "archiveStatus",
+    "Title": "archiveStatus"
+  },
+  {
+    "Key": "snoozedUntil",
+    "Title": "snoozedUntil"
+  },
+  {
+    "Key": "relations",
+    "Title": "relations"
+  }
+]

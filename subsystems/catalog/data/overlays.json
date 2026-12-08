@@ -1,0 +1,90 @@
+{
+  "palette": {
+    "presenter": "picker",
+    "hint": "enter runs · esc closes · tab/alt+m match mode · ↑↓ move",
+    "node": {
+      "id": "palette.overlay",
+      "kind": "overlay",
+      "scope": "palette",
+      "title": "Command palette",
+      "focusable": false,
+      "props": {
+        "widthPct": 70,
+        "heightPct": 70
+      },
+      "traits": [
+        "trait.overlay"
+      ]
+    }
+  },
+  "choose": {
+    "presenter": "picker",
+    "hint": "enter chooses · esc closes · tab/alt+m match mode · ↑↓ move",
+    "node": {
+      "id": "choose.overlay",
+      "kind": "overlay",
+      "scope": "choose",
+      "focusable": false,
+      "props": {
+        "widthPct": 70,
+        "heightPct": 70
+      },
+      "traits": [
+        "trait.overlay"
+      ]
+    }
+  },
+  "files": {
+    "presenter": "pathpicker",
+    "hint": "enter opens · ← parent · backspace edits filter · tab preview · ctrl+t dotfiles · esc closes",
+    "node": {
+      "id": "files.overlay",
+      "kind": "overlay",
+      "scope": "files",
+      "title": "Open a Markdown file",
+      "focusable": false,
+      "props": {
+        "widthPct": 90,
+        "heightPct": 80
+      },
+      "traits": [
+        "trait.overlay"
+      ]
+    }
+  },
+  "help": {
+    "presenter": "help",
+    "hint": "",
+    "node": {
+      "id": "help",
+      "kind": "overlay",
+      "scope": "help",
+      "title": "Help · active key bindings",
+      "focusable": true,
+      "props": {
+        "widthPct": 80,
+        "heightPct": 85
+      },
+      "traits": [
+        "trait.overlay"
+      ]
+    }
+  },
+  "form": {
+    "presenter": "form",
+    "hint": "type to edit · ctrl+t toggle · ctrl+p picker · tab/↑↓ field · enter applies · esc cancels",
+    "node": {
+      "id": "form.overlay",
+      "kind": "overlay",
+      "scope": "form",
+      "focusable": false,
+      "props": {
+        "widthPct": 70,
+        "heightPct": 80
+      },
+      "traits": [
+        "trait.overlay"
+      ]
+    }
+  }
+}

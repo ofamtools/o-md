@@ -1,0 +1,2206 @@
+[
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "/"
+    ],
+    "command": "filter.open",
+    "hint": "filter"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "alt+m"
+    ],
+    "command": "filter.mode.cycle",
+    "hint": "match mode"
+  },
+  {
+    "scope": "list",
+    "mode": "normal",
+    "keys": [
+      "esc"
+    ],
+    "command": "filter.clear",
+    "hint": "clear filter"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "s"
+    ],
+    "command": "sort.cycle",
+    "hint": "sort"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "S"
+    ],
+    "command": "sort.reverse",
+    "hint": "reverse sort"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "g",
+      "b"
+    ],
+    "command": "group.cycle",
+    "hint": "group"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "z",
+      "a"
+    ],
+    "command": "group.collapse",
+    "hint": "fold group"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "g",
+      "n"
+    ],
+    "command": "namespace.pick",
+    "hint": "root filter"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "."
+    ],
+    "command": "archived.toggle",
+    "hint": "archived"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "R"
+    ],
+    "command": "list.reload",
+    "hint": "reload"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "ctrl+r"
+    ],
+    "command": "list.reload",
+    "hint": "reload"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "tab"
+    ],
+    "command": "focus.toggle",
+    "hint": "list / reader"
+  },
+  {
+    "scope": "list",
+    "mode": "normal",
+    "keys": [
+      "enter"
+    ],
+    "command": "focus.reader",
+    "hint": "read"
+  },
+  {
+    "scope": "list",
+    "mode": "normal",
+    "keys": [
+      "l"
+    ],
+    "command": "focus.reader",
+    "hint": "read"
+  },
+  {
+    "scope": "markdown",
+    "mode": "normal",
+    "keys": [
+      "esc"
+    ],
+    "command": "focus.list",
+    "hint": "back to list"
+  },
+  {
+    "scope": "markdown",
+    "mode": "normal",
+    "keys": [
+      "h"
+    ],
+    "command": "focus.list",
+    "hint": "back to list"
+  },
+  {
+    "scope": "markdown",
+    "mode": "normal",
+    "keys": [
+      "enter"
+    ],
+    "command": "markdown.link.open",
+    "hint": "open link"
+  },
+  {
+    "scope": "markdown",
+    "mode": "normal",
+    "keys": [
+      "n"
+    ],
+    "command": "markdown.link.next",
+    "hint": "next link"
+  },
+  {
+    "scope": "markdown",
+    "mode": "normal",
+    "keys": [
+      "N"
+    ],
+    "command": "markdown.link.prev",
+    "hint": "previous link"
+  },
+  {
+    "scope": "markdown",
+    "mode": "normal",
+    "keys": [
+      "ctrl+n"
+    ],
+    "command": "markdown.toc.next",
+    "hint": "next contents entry"
+  },
+  {
+    "scope": "markdown",
+    "mode": "normal",
+    "keys": [
+      "ctrl+p"
+    ],
+    "command": "markdown.toc.prev",
+    "hint": "previous contents entry"
+  },
+  {
+    "scope": "markdown",
+    "mode": "normal",
+    "keys": [
+      "g",
+      "o"
+    ],
+    "command": "markdown.heading.jump",
+    "hint": "go to contents entry"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "t"
+    ],
+    "command": "markdown.toc.toggle",
+    "hint": "contents"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "alt+j"
+    ],
+    "command": "heading.next",
+    "hint": "next heading"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "alt+k"
+    ],
+    "command": "heading.prev",
+    "hint": "previous heading"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "y"
+    ],
+    "command": "yank.code",
+    "hint": "copy code block"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "Y"
+    ],
+    "command": "yank.path",
+    "hint": "copy path"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "a"
+    ],
+    "command": "doc.new",
+    "hint": "new doc"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "r"
+    ],
+    "command": "doc.rename",
+    "hint": "rename"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "m"
+    ],
+    "command": "doc.move",
+    "hint": "move"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "D"
+    ],
+    "command": "doc.archive",
+    "hint": "archive / restore"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "d",
+      "d"
+    ],
+    "command": "doc.trash",
+    "hint": "trash"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "g",
+      "u"
+    ],
+    "command": "doc.restore",
+    "hint": "restore from trash"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "e"
+    ],
+    "command": "doc.edit",
+    "hint": "edit in $EDITOR"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "g",
+      "w"
+    ],
+    "command": "doc.web",
+    "hint": "open in the web viewer"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "ctrl+o"
+    ],
+    "command": "file.open",
+    "hint": "open file"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      ":"
+    ],
+    "command": "palette.open",
+    "hint": "commands"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "?"
+    ],
+    "command": "help.open",
+    "hint": "help"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "q"
+    ],
+    "command": "app.close",
+    "hint": "quit"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "ctrl+c"
+    ],
+    "command": "app.close",
+    "hint": "quit"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "j"
+    ],
+    "command": "motion.down",
+    "hint": "Move down"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "k"
+    ],
+    "command": "motion.up",
+    "hint": "Move up"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "}"
+    ],
+    "command": "motion.block.next",
+    "hint": "Next block"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "{"
+    ],
+    "command": "motion.block.prev",
+    "hint": "Previous block"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "g",
+      "g"
+    ],
+    "command": "motion.top",
+    "hint": "Go to top"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "G"
+    ],
+    "command": "motion.bottom",
+    "hint": "Go to bottom"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "ctrl+f"
+    ],
+    "command": "motion.page.down",
+    "hint": "Page down"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "ctrl+b"
+    ],
+    "command": "motion.page.up",
+    "hint": "Page up"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "ctrl+d"
+    ],
+    "command": "motion.half.down",
+    "hint": "Half page down"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "ctrl+u"
+    ],
+    "command": "motion.half.up",
+    "hint": "Half page up"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "ctrl+e"
+    ],
+    "command": "motion.scroll.down",
+    "hint": "Scroll viewport down"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "keys": [
+      "ctrl+y"
+    ],
+    "command": "motion.scroll.up",
+    "hint": "Scroll viewport up"
+  },
+  {
+    "scope": "",
+    "mode": "normal",
+    "class": "digit",
+    "command": "count.push",
+    "args": {
+      "digit": "$key"
+    }
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "class": "printable",
+    "command": "input.insert",
+    "args": {
+      "text": "$text"
+    },
+    "hint": "type"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "class": "paste",
+    "command": "input.insert",
+    "args": {
+      "text": "$text"
+    },
+    "hint": "paste"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "backspace"
+    ],
+    "command": "input.backspace",
+    "hint": "delete"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "enter"
+    ],
+    "command": "input.accept",
+    "hint": "keep filter"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "esc"
+    ],
+    "command": "input.cancel",
+    "hint": "clear filter"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "ctrl+c"
+    ],
+    "command": "input.cancel",
+    "hint": "clear filter"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "alt+m"
+    ],
+    "command": "filter.mode.cycle",
+    "hint": "match mode"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "tab"
+    ],
+    "command": "filter.mode.cycle",
+    "hint": "match mode"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "down"
+    ],
+    "command": "motion.down",
+    "hint": "next document"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "ctrl+n"
+    ],
+    "command": "motion.down",
+    "hint": "next document"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "up"
+    ],
+    "command": "motion.up",
+    "hint": "previous"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "ctrl+p"
+    ],
+    "command": "motion.up",
+    "hint": "previous"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "pgdown"
+    ],
+    "command": "motion.page.down",
+    "hint": "page down"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "pgup"
+    ],
+    "command": "motion.page.up",
+    "hint": "page up"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "class": "printable",
+    "command": "palette.insert",
+    "args": {
+      "text": "$text"
+    },
+    "hint": "type"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "class": "paste",
+    "command": "palette.insert",
+    "args": {
+      "text": "$text"
+    },
+    "hint": "paste"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "backspace"
+    ],
+    "command": "palette.backspace",
+    "hint": "delete"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "enter"
+    ],
+    "command": "picker.confirm",
+    "hint": "choose"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "esc"
+    ],
+    "command": "palette.close",
+    "hint": "close"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "ctrl+c"
+    ],
+    "command": "palette.close",
+    "hint": "close"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "alt+m"
+    ],
+    "command": "picker.mode.cycle",
+    "hint": "match mode"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "tab"
+    ],
+    "command": "picker.mode.cycle",
+    "hint": "match mode"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "down"
+    ],
+    "command": "motion.down",
+    "hint": "next"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "ctrl+n"
+    ],
+    "command": "motion.down",
+    "hint": "next"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "up"
+    ],
+    "command": "motion.up",
+    "hint": "previous"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "ctrl+p"
+    ],
+    "command": "motion.up",
+    "hint": "previous"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "pgdown"
+    ],
+    "command": "motion.page.down",
+    "hint": "page down"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "pgup"
+    ],
+    "command": "motion.page.up",
+    "hint": "page up"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "class": "printable",
+    "command": "choose.insert",
+    "args": {
+      "text": "$text"
+    },
+    "hint": "type"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "class": "paste",
+    "command": "choose.insert",
+    "args": {
+      "text": "$text"
+    },
+    "hint": "paste"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "backspace"
+    ],
+    "command": "choose.backspace",
+    "hint": "delete"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "enter"
+    ],
+    "command": "picker.confirm",
+    "hint": "choose"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "esc"
+    ],
+    "command": "choose.close",
+    "hint": "close"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "ctrl+c"
+    ],
+    "command": "choose.close",
+    "hint": "close"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "alt+m"
+    ],
+    "command": "picker.mode.cycle",
+    "hint": "match mode"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "tab"
+    ],
+    "command": "picker.mode.cycle",
+    "hint": "match mode"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "down"
+    ],
+    "command": "motion.down",
+    "hint": "next"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "ctrl+n"
+    ],
+    "command": "motion.down",
+    "hint": "next"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "up"
+    ],
+    "command": "motion.up",
+    "hint": "previous"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "ctrl+p"
+    ],
+    "command": "motion.up",
+    "hint": "previous"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "pgdown"
+    ],
+    "command": "motion.page.down",
+    "hint": "page down"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "pgup"
+    ],
+    "command": "motion.page.up",
+    "hint": "page up"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "class": "printable",
+    "command": "files.insert",
+    "args": {
+      "text": "$text"
+    },
+    "hint": "filter"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "class": "paste",
+    "command": "files.insert",
+    "args": {
+      "text": "$text"
+    },
+    "hint": "paste"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "backspace"
+    ],
+    "command": "files.backspace",
+    "hint": "delete / parent dir"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "enter"
+    ],
+    "command": "pathpicker.open",
+    "hint": "open"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "right"
+    ],
+    "command": "pathpicker.open",
+    "hint": "open"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "left"
+    ],
+    "command": "pathpicker.parent",
+    "hint": "parent dir"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "esc"
+    ],
+    "command": "files.close",
+    "hint": "close"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "ctrl+c"
+    ],
+    "command": "files.close",
+    "hint": "close"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "tab"
+    ],
+    "command": "pathpicker.preview.toggle",
+    "hint": "preview"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "ctrl+t"
+    ],
+    "command": "pathpicker.hidden.toggle",
+    "hint": "dotfiles"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "alt+m"
+    ],
+    "command": "pathpicker.mode.cycle",
+    "hint": "match mode"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "down"
+    ],
+    "command": "motion.down",
+    "hint": "next"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "ctrl+n"
+    ],
+    "command": "motion.down",
+    "hint": "next"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "up"
+    ],
+    "command": "motion.up",
+    "hint": "previous"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "ctrl+p"
+    ],
+    "command": "motion.up",
+    "hint": "previous"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "pgdown"
+    ],
+    "command": "motion.page.down",
+    "hint": "page down"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "pgup"
+    ],
+    "command": "motion.page.up",
+    "hint": "page up"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "class": "printable",
+    "command": "form.insert",
+    "args": {
+      "text": "$text"
+    },
+    "hint": "type"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "class": "paste",
+    "command": "form.insert",
+    "args": {
+      "text": "$text"
+    },
+    "hint": "paste"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "backspace"
+    ],
+    "command": "form.backspace",
+    "hint": "delete"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "ctrl+u"
+    ],
+    "command": "form.clear",
+    "hint": "clear field"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "tab"
+    ],
+    "command": "motion.down",
+    "hint": "next field"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "down"
+    ],
+    "command": "motion.down",
+    "hint": "next field"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "shift+tab"
+    ],
+    "command": "motion.up",
+    "hint": "previous field"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "up"
+    ],
+    "command": "motion.up",
+    "hint": "previous field"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "enter"
+    ],
+    "command": "form.submit",
+    "hint": "apply"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "esc"
+    ],
+    "command": "form.cancel",
+    "hint": "cancel"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "ctrl+c"
+    ],
+    "command": "form.cancel",
+    "hint": "cancel"
+  },
+  {
+    "scope": "",
+    "mode": "help",
+    "keys": [
+      "esc"
+    ],
+    "command": "help.close",
+    "hint": "close"
+  },
+  {
+    "scope": "",
+    "mode": "help",
+    "keys": [
+      "q"
+    ],
+    "command": "help.close",
+    "hint": "close"
+  },
+  {
+    "scope": "",
+    "mode": "help",
+    "keys": [
+      "?"
+    ],
+    "command": "help.close",
+    "hint": "close"
+  },
+  {
+    "scope": "",
+    "mode": "help",
+    "keys": [
+      "ctrl+c"
+    ],
+    "command": "help.close",
+    "hint": "close"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "ctrl+a"
+    ],
+    "command": "input.line.start",
+    "hint": "line start"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "home"
+    ],
+    "command": "input.line.start"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "ctrl+e"
+    ],
+    "command": "input.line.end",
+    "hint": "line end"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "end"
+    ],
+    "command": "input.line.end"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "ctrl+b"
+    ],
+    "command": "input.char.left"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "left"
+    ],
+    "command": "input.char.left"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "ctrl+f"
+    ],
+    "command": "input.char.right"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "right"
+    ],
+    "command": "input.char.right"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "alt+b"
+    ],
+    "command": "input.word.left",
+    "hint": "word left"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "ctrl+left"
+    ],
+    "command": "input.word.left"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "alt+f"
+    ],
+    "command": "input.word.right",
+    "hint": "word right"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "ctrl+right"
+    ],
+    "command": "input.word.right"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "ctrl+h"
+    ],
+    "command": "input.backspace"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "ctrl+d"
+    ],
+    "command": "input.delete.char"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "delete"
+    ],
+    "command": "input.delete.char"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "ctrl+w"
+    ],
+    "command": "input.kill.word.back",
+    "hint": "delete word"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "alt+backspace"
+    ],
+    "command": "input.kill.word.back"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "alt+d"
+    ],
+    "command": "input.kill.word.forward"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "ctrl+u"
+    ],
+    "command": "input.kill.line.back",
+    "hint": "clear to start"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "ctrl+k"
+    ],
+    "command": "input.kill.line.forward",
+    "hint": "clear to end"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "ctrl+t"
+    ],
+    "command": "input.transpose"
+  },
+  {
+    "scope": "",
+    "mode": "input",
+    "keys": [
+      "ctrl+y"
+    ],
+    "command": "input.yank.kill"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "ctrl+a"
+    ],
+    "command": "input.line.start",
+    "hint": "line start"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "home"
+    ],
+    "command": "input.line.start"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "ctrl+e"
+    ],
+    "command": "input.line.end",
+    "hint": "line end"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "end"
+    ],
+    "command": "input.line.end"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "ctrl+b"
+    ],
+    "command": "input.char.left"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "left"
+    ],
+    "command": "input.char.left"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "ctrl+f"
+    ],
+    "command": "input.char.right"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "right"
+    ],
+    "command": "input.char.right"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "alt+b"
+    ],
+    "command": "input.word.left",
+    "hint": "word left"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "ctrl+left"
+    ],
+    "command": "input.word.left"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "alt+f"
+    ],
+    "command": "input.word.right",
+    "hint": "word right"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "ctrl+right"
+    ],
+    "command": "input.word.right"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "ctrl+h"
+    ],
+    "command": "input.backspace"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "ctrl+d"
+    ],
+    "command": "input.delete.char"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "delete"
+    ],
+    "command": "input.delete.char"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "ctrl+w"
+    ],
+    "command": "input.kill.word.back",
+    "hint": "delete word"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "alt+backspace"
+    ],
+    "command": "input.kill.word.back"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "alt+d"
+    ],
+    "command": "input.kill.word.forward"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "ctrl+u"
+    ],
+    "command": "input.kill.line.back",
+    "hint": "clear to start"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "ctrl+k"
+    ],
+    "command": "input.kill.line.forward",
+    "hint": "clear to end"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "ctrl+t"
+    ],
+    "command": "input.transpose"
+  },
+  {
+    "scope": "",
+    "mode": "palette",
+    "keys": [
+      "ctrl+y"
+    ],
+    "command": "input.yank.kill"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "ctrl+a"
+    ],
+    "command": "input.line.start",
+    "hint": "line start"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "home"
+    ],
+    "command": "input.line.start"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "ctrl+e"
+    ],
+    "command": "input.line.end",
+    "hint": "line end"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "end"
+    ],
+    "command": "input.line.end"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "ctrl+b"
+    ],
+    "command": "input.char.left"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "left"
+    ],
+    "command": "input.char.left"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "ctrl+f"
+    ],
+    "command": "input.char.right"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "right"
+    ],
+    "command": "input.char.right"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "alt+b"
+    ],
+    "command": "input.word.left",
+    "hint": "word left"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "ctrl+left"
+    ],
+    "command": "input.word.left"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "alt+f"
+    ],
+    "command": "input.word.right",
+    "hint": "word right"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "ctrl+right"
+    ],
+    "command": "input.word.right"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "ctrl+h"
+    ],
+    "command": "input.backspace"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "ctrl+d"
+    ],
+    "command": "input.delete.char"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "delete"
+    ],
+    "command": "input.delete.char"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "ctrl+w"
+    ],
+    "command": "input.kill.word.back",
+    "hint": "delete word"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "alt+backspace"
+    ],
+    "command": "input.kill.word.back"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "alt+d"
+    ],
+    "command": "input.kill.word.forward"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "ctrl+u"
+    ],
+    "command": "input.kill.line.back",
+    "hint": "clear to start"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "ctrl+k"
+    ],
+    "command": "input.kill.line.forward",
+    "hint": "clear to end"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "ctrl+t"
+    ],
+    "command": "input.transpose"
+  },
+  {
+    "scope": "",
+    "mode": "choose",
+    "keys": [
+      "ctrl+y"
+    ],
+    "command": "input.yank.kill"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "ctrl+a"
+    ],
+    "command": "input.line.start",
+    "hint": "line start"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "home"
+    ],
+    "command": "input.line.start"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "ctrl+e"
+    ],
+    "command": "input.line.end",
+    "hint": "line end"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "end"
+    ],
+    "command": "input.line.end"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "ctrl+b"
+    ],
+    "command": "input.char.left"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "ctrl+f"
+    ],
+    "command": "input.char.right"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "alt+b"
+    ],
+    "command": "input.word.left",
+    "hint": "word left"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "ctrl+left"
+    ],
+    "command": "input.word.left"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "alt+f"
+    ],
+    "command": "input.word.right",
+    "hint": "word right"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "ctrl+right"
+    ],
+    "command": "input.word.right"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "ctrl+h"
+    ],
+    "command": "input.backspace"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "ctrl+d"
+    ],
+    "command": "input.delete.char"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "delete"
+    ],
+    "command": "input.delete.char"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "ctrl+w"
+    ],
+    "command": "input.kill.word.back",
+    "hint": "delete word"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "alt+backspace"
+    ],
+    "command": "input.kill.word.back"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "alt+d"
+    ],
+    "command": "input.kill.word.forward"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "ctrl+u"
+    ],
+    "command": "input.kill.line.back",
+    "hint": "clear to start"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "ctrl+k"
+    ],
+    "command": "input.kill.line.forward",
+    "hint": "clear to end"
+  },
+  {
+    "scope": "",
+    "mode": "files",
+    "keys": [
+      "ctrl+y"
+    ],
+    "command": "input.yank.kill"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "ctrl+a"
+    ],
+    "command": "input.line.start",
+    "hint": "line start"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "home"
+    ],
+    "command": "input.line.start"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "ctrl+e"
+    ],
+    "command": "input.line.end",
+    "hint": "line end"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "end"
+    ],
+    "command": "input.line.end"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "ctrl+b"
+    ],
+    "command": "input.char.left"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "left"
+    ],
+    "command": "input.char.left"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "ctrl+f"
+    ],
+    "command": "input.char.right"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "right"
+    ],
+    "command": "input.char.right"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "alt+b"
+    ],
+    "command": "input.word.left",
+    "hint": "word left"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "ctrl+left"
+    ],
+    "command": "input.word.left"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "alt+f"
+    ],
+    "command": "input.word.right",
+    "hint": "word right"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "ctrl+right"
+    ],
+    "command": "input.word.right"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "ctrl+h"
+    ],
+    "command": "input.backspace"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "ctrl+d"
+    ],
+    "command": "input.delete.char"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "delete"
+    ],
+    "command": "input.delete.char"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "ctrl+w"
+    ],
+    "command": "input.kill.word.back",
+    "hint": "delete word"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "alt+backspace"
+    ],
+    "command": "input.kill.word.back"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "alt+d"
+    ],
+    "command": "input.kill.word.forward"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "ctrl+k"
+    ],
+    "command": "input.kill.line.forward",
+    "hint": "clear to end"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "ctrl+t"
+    ],
+    "command": "input.transpose"
+  },
+  {
+    "scope": "",
+    "mode": "form",
+    "keys": [
+      "ctrl+y"
+    ],
+    "command": "input.yank.kill"
+  },
+  {
+    "scope": "",
+    "mode": "help",
+    "keys": [
+      "j"
+    ],
+    "command": "motion.down",
+    "hint": "Move down"
+  },
+  {
+    "scope": "",
+    "mode": "help",
+    "keys": [
+      "k"
+    ],
+    "command": "motion.up",
+    "hint": "Move up"
+  },
+  {
+    "scope": "",
+    "mode": "help",
+    "keys": [
+      "}"
+    ],
+    "command": "motion.block.next",
+    "hint": "Next block"
+  },
+  {
+    "scope": "",
+    "mode": "help",
+    "keys": [
+      "{"
+    ],
+    "command": "motion.block.prev",
+    "hint": "Previous block"
+  },
+  {
+    "scope": "",
+    "mode": "help",
+    "keys": [
+      "g",
+      "g"
+    ],
+    "command": "motion.top",
+    "hint": "Go to top"
+  },
+  {
+    "scope": "",
+    "mode": "help",
+    "keys": [
+      "G"
+    ],
+    "command": "motion.bottom",
+    "hint": "Go to bottom"
+  },
+  {
+    "scope": "",
+    "mode": "help",
+    "keys": [
+      "ctrl+f"
+    ],
+    "command": "motion.page.down",
+    "hint": "Page down"
+  },
+  {
+    "scope": "",
+    "mode": "help",
+    "keys": [
+      "ctrl+b"
+    ],
+    "command": "motion.page.up",
+    "hint": "Page up"
+  },
+  {
+    "scope": "",
+    "mode": "help",
+    "keys": [
+      "ctrl+d"
+    ],
+    "command": "motion.half.down",
+    "hint": "Half page down"
+  },
+  {
+    "scope": "",
+    "mode": "help",
+    "keys": [
+      "ctrl+u"
+    ],
+    "command": "motion.half.up",
+    "hint": "Half page up"
+  },
+  {
+    "scope": "",
+    "mode": "help",
+    "keys": [
+      "ctrl+e"
+    ],
+    "command": "motion.scroll.down",
+    "hint": "Scroll viewport down"
+  },
+  {
+    "scope": "",
+    "mode": "help",
+    "keys": [
+      "ctrl+y"
+    ],
+    "command": "motion.scroll.up",
+    "hint": "Scroll viewport up"
+  },
+  {
+    "scope": "",
+    "mode": "help",
+    "class": "digit",
+    "command": "count.push",
+    "args": {
+      "digit": "$key"
+    }
+  },
+  {
+    "mode": "normal",
+    "keys": [
+      "g",
+      "p"
+    ],
+    "command": "property.open",
+    "hint": "properties"
+  },
+  {
+    "mode": "normal",
+    "keys": [
+      "g",
+      "s"
+    ],
+    "command": "settings.open",
+    "hint": "settings"
+  },
+  {
+    "mode": "normal",
+    "keys": [
+      "g",
+      "r"
+    ],
+    "command": "relation.list",
+    "hint": "relations"
+  },
+  {
+    "mode": "form",
+    "keys": [
+      "ctrl+t"
+    ],
+    "command": "form.toggle",
+    "hint": "toggle / cycle"
+  },
+  {
+    "mode": "form",
+    "keys": [
+      "ctrl+p"
+    ],
+    "command": "form.pick",
+    "hint": "pick value"
+  }
+]

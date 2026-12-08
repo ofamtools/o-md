@@ -1,0 +1,8 @@
+{
+  "id": "body",
+  "kind": "split",
+  "gap": 1,
+  "traits": [
+    "trait.split"
+  ]
+}

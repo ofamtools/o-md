@@ -1,0 +1,14 @@
+{
+  "clipboard": true,
+  "docs.hide-archived": true,
+  "docs.roots": [
+    "~/hub/o-plans",
+    "~/claude/docs"
+  ],
+  "listRatio": 0.45,
+  "matchMode": "substring",
+  "stackWidth": 100,
+  "web.useDaemon": true,
+  "trail.placement": "header",
+  "properties.layout": "form"
+}

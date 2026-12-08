@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"ofam.dev/o-md/subsystems/values"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -16,34 +18,65 @@ import (
 // works before or after it.
 
 // subcommands maps each word to its runner and one usage line.
-var subcommands = map[string]struct {
-	run   func(c *cli, a []string) error
-	usage string
-}{
-	"list":    {(*cli).list, "o-md list [--root DIR] [--archived] [--scratch] [--format table|json|paths]"},
-	"show":    {(*cli).show, "o-md show ID|PATH [--json]            print the document's Markdown (--json: its record)"},
-	"read":    {(*cli).show, "o-md read ID|PATH [--json]            (= show)"},
-	"new":     {(*cli).create, "o-md new [NAME] [--root DIR] [--content TEXT|-]   create NAME.md (never over a file)"},
-	"create":  {(*cli).create, "o-md create [NAME] [--root DIR] [--content TEXT|-]   (= new)"},
-	"rename":  {(*cli).rename, "o-md rename ID|PATH TO               rename (a name) or move (a path); never overwrites"},
-	"move":    {(*cli).rename, "o-md move ID|PATH TO                 (= rename)"},
-	"archive": {(*cli).archive, "o-md archive ID|PATH                 move the document under ROOT/.archive"},
-	"restore": {(*cli).restore, "o-md restore ID|PATH                 bring it back from .archive or the system trash"},
-	"trash":   {(*cli).trash, "o-md trash [list] | o-md trash ID|PATH   list trashed documents, or move one to the system trash"},
-	"scratch": {(*cli).scratch, "o-md scratch [--json]                list scratch buffers, newest first"},
-	"notes":   {(*cli).notes, "o-md notes FILE [--item MATCH] [--unresolved] [--unsent] [--format jsonl|prompt]"},
-	"note":    {(*cli).note, "o-md note FILE --item MATCH|--reply ID|--edit ID|--resolve ID|--unresolve ID|--delete ID [--author NAME] [TEXT|-]"},
-	"check":   {(*cli).check, "o-md check FILE --item MATCH"},
-	"uncheck": {(*cli).uncheck, "o-md uncheck FILE --item MATCH"},
-	"send":    {(*cli).send, "o-md send FILE --pane ID [--now] [--dry-run]"},
-	"render":  {(*cli).render, "o-md render ID|PATH|- [--out FILE] [--title TITLE]   the document as a standalone HTML page (--out: write FILE, print its path)"},
-	"open":    {(*cli).open, "o-md open ID|PATH|- [--no-render] [--static] [--title TITLE]   open the document in the web viewer: mtm's live page when its daemon serves it, else a rendered page (--static: always)"},
-	"catalog": {(*cli).catalog, "o-md catalog                         the extension manifest (JSON) a host mounts"},
-	"query":   {(*cli).query, "o-md query [TEXT]                    the documents as {\"items\": [...], \"total\": n} (read-only)"},
+type cliDefinition struct {
+	Name    string   `json:"name"`
+	Action  string   `json:"action"`
+	Usage   string   `json:"usage"`
+	Args    string   `json:"args"`
+	Summary string   `json:"summary"`
+	Aliases []string `json:"aliases"`
 }
 
-// subcommandOrder is the order usage lists them in.
-var subcommandOrder = []string{"list", "show", "read", "new", "create", "rename", "move", "archive", "restore", "trash", "scratch", "notes", "note", "check", "uncheck", "send", "render", "open", "catalog", "query"}
+var cliDefinitions = catalogValue[[]cliDefinition]("cli")
+
+type subcommand struct {
+	run   func(*cli, []string) error
+	usage string
+}
+
+var subcommands = buildSubcommands()
+var subcommandOrder = commandOrder()
+
+func buildSubcommands() map[string]subcommand {
+	atoms := cliAtoms()
+	out := map[string]subcommand{}
+	for _, d := range cliDefinitions {
+		out[d.Name] = subcommand{atoms[d.Action], d.Usage}
+	}
+	return out
+}
+func commandOrder() []string {
+	var out []string
+	for _, d := range cliDefinitions {
+		out = append(out, d.Name)
+	}
+	return out
+}
+func cliAtoms() map[string]func(*cli, []string) error {
+	return map[string]func(*cli, []string) error{
+		"archive":    (*cli).archive,
+		"catalog":    (*cli).catalog,
+		"check":      (*cli).check,
+		"create":     (*cli).create,
+		"list":       (*cli).list,
+		"note":       (*cli).note,
+		"notes":      (*cli).notes,
+		"open":       (*cli).open,
+		"properties": (*cli).properties,
+		"query":      (*cli).query,
+		"relate":     (*cli).relate,
+		"relations":  (*cli).relations,
+		"rename":     (*cli).rename,
+		"render":     (*cli).render,
+		"restore":    (*cli).restore,
+		"scratch":    (*cli).scratch,
+		"send":       (*cli).send,
+		"show":       (*cli).show,
+		"trash":      (*cli).trash,
+		"uncheck":    (*cli).uncheck,
+		"unrelate":   (*cli).unrelate,
+	}
+}
 
 func usageText() string {
 	var b strings.Builder
@@ -167,7 +200,11 @@ func (c *cli) show(in []string) error {
 		if err != nil {
 			return err
 		}
-		return writeJSON(c.stdout, row)
+		properties, err := c.st.Properties(row.ID)
+		if err != nil {
+			return err
+		}
+		return writeJSON(c.stdout, defaultsForProperties(properties))
 	}
 	src, err := readText(path)
 	if err != nil {
@@ -318,7 +355,7 @@ func (c *cli) scratch(in []string) error {
 
 func (c *cli) notes(in []string) error   { return cmdNotes(in, c.stdout) }
 func (c *cli) note(in []string) error    { return cmdNote(in, c.stdin, c.stdout) }
-func (c *cli) send(in []string) error    { return cmdSend(in, c.stdout) }
+func (c *cli) send(in []string) error    { return cmdSendAt(in, c.stdout, c.st.dataDir()) }
 func (c *cli) catalog(in []string) error { return writeJSON(c.stdout, manifest()) }
 
 func (c *cli) query(in []string) error {
@@ -326,7 +363,11 @@ func (c *cli) query(in []string) error {
 	if err != nil {
 		return err
 	}
-	res, err := queryDocs(c.st, strings.Join(a.pos, " "), a.has("archived"))
+	page, err := paginationArgs(a)
+	if err != nil {
+		return err
+	}
+	res, err := queryDocsPage(c.st, strings.Join(a.pos, " "), a.has("archived"), page)
 	if err != nil {
 		return err
 	}
@@ -335,3 +376,26 @@ func (c *cli) query(in []string) error {
 
 func (c *cli) check(in []string) error   { return cmdCheck(in, true) }
 func (c *cli) uncheck(in []string) error { return cmdCheck(in, false) }
+
+func paginationArgs(a args) (*values.Pagination, error) {
+	if a.flags["offset"] == "" && a.flags["limit"] == "" {
+		return nil, nil
+	}
+	offset, limit := 0, 100
+	if text := a.flags["offset"]; text != "" {
+		n, err := strconv.Atoi(text)
+		if err != nil {
+			return nil, err
+		}
+		offset = n
+	}
+	if text := a.flags["limit"]; text != "" {
+		n, err := strconv.Atoi(text)
+		if err != nil {
+			return nil, err
+		}
+		limit = n
+	}
+	page := values.NewPagination(offset, limit)
+	return &page, nil
+}

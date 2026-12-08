@@ -93,5 +93,5 @@ func (s *Store) ScratchRows() ([]docRow, error) {
 			rows = append(rows, row)
 		}
 	}
-	return rows, s.state.identify(rows)
+	return rows, s.state.observe(rows)
 }

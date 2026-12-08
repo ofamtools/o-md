@@ -167,22 +167,6 @@ func openNotes(notes []mdtext.Note, unsent bool) []mdtext.Note {
 	return out
 }
 
-// markSent is src with the notes of ids marked sent.
-func markSent(src string, ids []string) (string, error) {
-	for _, id := range ids {
-		e := mdtext.NoteElement(src, id)
-		if e < 0 {
-			return "", fmt.Errorf("no note %s", id)
-		}
-		next, err := mdtext.SetSent(src, mdtext.Elements(src)[e], true)
-		if err != nil {
-			return "", err
-		}
-		src = next
-	}
-	return src, nil
-}
-
 // noteByID is the note with id, or an error naming the ids there are.
 func noteByID(src, id string) (mdtext.Note, error) {
 	notes := mdtext.Notes(src)
@@ -199,55 +183,6 @@ func noteByID(src, id string) (mdtext.Note, error) {
 		return mdtext.Note{}, fmt.Errorf("no note %s: the file has no notes", id)
 	}
 	return mdtext.Note{}, fmt.Errorf("no note %s; the notes are %s", id, strings.Join(ids, ", "))
-}
-
-// deleteNote is src without note n's lines.
-func deleteNote(src string, n mdtext.Note) string {
-	e := mdtext.Elements(src)[n.Element]
-	start, end := e.Start, e.End
-	if end < len(src) {
-		end++
-	} else if start > 0 {
-		start--
-	}
-	return src[:start] + src[end:]
-}
-
-// editNote is src with note n's text replaced (its head kept, its sent
-// marker cleared: the text is no longer what was sent).
-func editNote(src string, n mdtext.Note, text string) (string, error) {
-	clean, err := mdtext.CleanNote(text)
-	if err != nil {
-		return "", err
-	}
-	els := mdtext.Elements(src)
-	e := els[n.Element]
-	src, err = mdtext.SetSent(src, e, false)
-	if err != nil {
-		return "", err
-	}
-	e = mdtext.Elements(src)[n.Element]
-	raw := src[e.Start:e.End]
-	first, _, _ := strings.Cut(raw, "\n")
-	k := strings.IndexByte(first, '>')
-	headEnd := k + 1
-	if headEnd < len(first) && first[headEnd] == ' ' {
-		headEnd++
-	}
-	body := first[headEnd:]
-	if c := strings.Index(body, ":"); c >= 0 {
-		headEnd += c + 1
-		if headEnd < len(first) && first[headEnd] == ' ' {
-			headEnd++
-		}
-	}
-	pad := strings.Repeat(" ", e.Indent)
-	lines := strings.Split(clean, "\n")
-	out := first[:headEnd] + lines[0]
-	for _, l := range lines[1:] {
-		out += "\n" + pad + strings.TrimRight("> "+l, " ")
-	}
-	return src[:e.Start] + out + src[e.End:], nil
 }
 
 var errUsage = errors.New("usage")

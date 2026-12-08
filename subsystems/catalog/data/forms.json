@@ -1,0 +1,40 @@
+{
+  "new": {
+    "title": "New document",
+    "fields": [
+      {
+        "name": "name",
+        "type": "string",
+        "description": "file name (.md is added)"
+      },
+      {
+        "name": "root",
+        "type": "path",
+        "required": true,
+        "description": "directory"
+      }
+    ]
+  },
+  "rename": {
+    "title": "Rename",
+    "fields": [
+      {
+        "name": "to",
+        "type": "path",
+        "required": true,
+        "description": "new name (stays in its directory) or path"
+      }
+    ]
+  },
+  "move": {
+    "title": "Move",
+    "fields": [
+      {
+        "name": "to",
+        "type": "path",
+        "required": true,
+        "description": "new path (never overwrites)"
+      }
+    ]
+  }
+}

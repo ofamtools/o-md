@@ -1,8 +1,7 @@
 package main
 
 import (
-	"os/exec"
-	"strings"
+	"ofam.dev/o-md/subsystems/delivery"
 )
 
 // systemClipboard is a copy function for the first clipboard tool on PATH
@@ -10,15 +9,13 @@ import (
 // the loop (copyText), so a slow tool never stalls keys.
 func systemClipboard() func(string) error {
 	for _, tool := range [][]string{{"pbcopy"}, {"wl-copy"}, {"xclip", "-selection", "clipboard"}, {"xsel", "--clipboard", "--input"}} {
-		path, err := exec.LookPath(tool[0])
+		path, err := delivery.FindProgram(tool[0])
 		if err != nil {
 			continue
 		}
 		args := tool[1:]
 		return func(text string) error {
-			cmd := exec.Command(path, args...)
-			cmd.Stdin = strings.NewReader(text)
-			return cmd.Run()
+			return delivery.ProcessInput(path, text, args...)
 		}
 	}
 	return nil

@@ -133,7 +133,7 @@
           "pauseMs": 1400
         },
         {
-          "caption": "Press ] to jump straight to the next heading, Open Action Items.",
+          "caption": "Press Alt+J to jump straight to the next heading, Open Action Items.",
           "command": "heading.next",
           "expect": [
             "§ Open Action Items",
@@ -142,7 +142,7 @@
           "pauseMs": 1200
         },
         {
-          "caption": "Press [ to jump back up to the previous heading.",
+          "caption": "Press Alt+K to jump back up to the previous heading.",
           "command": "heading.prev",
           "expect": [
             "§ Quickstart Commands"

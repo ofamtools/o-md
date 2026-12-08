@@ -1,0 +1,564 @@
+[
+  {
+    "id": "filter.open",
+    "description": "Filter the documents (title, folder, root, path)",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "filter.mode.cycle",
+    "description": "Cycle the filter match mode: substring, fuzzy, regex",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "filter.clear",
+    "description": "Clear the filter",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "sort.cycle",
+    "description": "Sort by the next field: newest, title, folder, modified, tasks, notes",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "sort.reverse",
+    "description": "Reverse the sort direction",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "group.cycle",
+    "description": "Group the list: by folder, by root, not grouped",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "group.collapse",
+    "description": "Collapse or expand the focused group",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "namespace.pick",
+    "description": "Show only the documents under one root (or all)",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "archived.toggle",
+    "description": "Show or hide archived documents (ROOT/.archive)",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "list.reload",
+    "description": "Walk the roots again",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "focus.toggle",
+    "description": "Move focus between the list and the reader",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "focus.reader",
+    "description": "Focus the reader",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "focus.list",
+    "description": "Focus the list",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "heading.next",
+    "description": "Scroll the reader to the next heading",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "heading.prev",
+    "description": "Scroll the reader to the previous heading",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "yank.code",
+    "description": "Copy the code block nearest the reader's top",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "yank.path",
+    "description": "Copy the document's path",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "doc.new",
+    "description": "Create a new document (never over a file)",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "doc.rename",
+    "description": "Rename the document's file (a name stays in its directory)",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "doc.move",
+    "description": "Move the document's file to another path (never overwrites)",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "doc.archive",
+    "description": "Archive the document (ROOT/.archive), or restore an archived one",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "doc.trash",
+    "description": "Move the document to the system trash (asks again)",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "doc.restore",
+    "description": "Bring a trashed document back from the system trash",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "doc.edit",
+    "description": "Open the document in $VISUAL / $EDITOR (else vi)",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "doc.web",
+    "description": "Render the document and open it in the web viewer",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "file.open",
+    "description": "Browse for a Markdown file to read",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "palette.open",
+    "description": "Open the command palette",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "help.open",
+    "description": "Show the active key bindings",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "app.close",
+    "description": "Quit",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "input.insert",
+    "description": "Type into the filter"
+  },
+  {
+    "id": "input.backspace",
+    "description": "Delete the last filter character"
+  },
+  {
+    "id": "input.accept",
+    "description": "Keep the filter and return to the list"
+  },
+  {
+    "id": "input.cancel",
+    "description": "Clear the filter and return to the list"
+  },
+  {
+    "id": "palette.insert",
+    "description": "Type into the palette query"
+  },
+  {
+    "id": "palette.backspace",
+    "description": "Delete the last query character"
+  },
+  {
+    "id": "palette.close",
+    "description": "Close the palette"
+  },
+  {
+    "id": "choose.insert",
+    "description": "Type into the picker query"
+  },
+  {
+    "id": "choose.backspace",
+    "description": "Delete the last query character"
+  },
+  {
+    "id": "choose.close",
+    "description": "Close the picker"
+  },
+  {
+    "id": "picker.confirm",
+    "description": "Choose the highlighted item"
+  },
+  {
+    "id": "picker.mode.cycle",
+    "description": "Cycle the match mode"
+  },
+  {
+    "id": "files.insert",
+    "description": "Type into the file filter"
+  },
+  {
+    "id": "files.backspace",
+    "description": "Delete a filter character, or go to the parent directory"
+  },
+  {
+    "id": "files.close",
+    "description": "Close the file picker"
+  },
+  {
+    "id": "pathpicker.open",
+    "description": "Open the highlighted directory or file"
+  },
+  {
+    "id": "pathpicker.parent",
+    "description": "Go to the parent directory"
+  },
+  {
+    "id": "pathpicker.hidden.toggle",
+    "description": "Show or hide dotfiles"
+  },
+  {
+    "id": "pathpicker.preview.toggle",
+    "description": "Show or hide the preview"
+  },
+  {
+    "id": "pathpicker.mode.cycle",
+    "description": "Cycle the match mode"
+  },
+  {
+    "id": "help.close",
+    "description": "Close help"
+  },
+  {
+    "id": "form.insert",
+    "description": "Type into the field"
+  },
+  {
+    "id": "form.backspace",
+    "description": "Delete the last character"
+  },
+  {
+    "id": "form.clear",
+    "description": "Clear the field"
+  },
+  {
+    "id": "form.submit",
+    "description": "Apply the form"
+  },
+  {
+    "id": "form.cancel",
+    "description": "Discard the form"
+  },
+  {
+    "id": "clipboard.done",
+    "description": "Clipboard copy finished"
+  },
+  {
+    "id": "editor.done",
+    "description": "The editor exited"
+  },
+  {
+    "id": "viewer.done",
+    "description": "The web viewer was started"
+  },
+  {
+    "id": "markdown.toc.toggle",
+    "description": "Show or hide the table of contents",
+    "tags": [
+      "markdown",
+      "user"
+    ]
+  },
+  {
+    "id": "markdown.toc.next",
+    "description": "Select the next heading in the table of contents",
+    "tags": [
+      "markdown",
+      "user"
+    ]
+  },
+  {
+    "id": "markdown.toc.prev",
+    "description": "Select the previous heading in the table of contents",
+    "tags": [
+      "markdown",
+      "user"
+    ]
+  },
+  {
+    "id": "markdown.heading.jump",
+    "description": "Scroll to a heading (default: the selected one)",
+    "params": [
+      {
+        "name": "index",
+        "type": "int",
+        "description": "heading index"
+      }
+    ],
+    "tags": [
+      "markdown",
+      "user"
+    ]
+  },
+  {
+    "id": "markdown.link.next",
+    "description": "Activate the next link",
+    "tags": [
+      "markdown",
+      "user"
+    ]
+  },
+  {
+    "id": "markdown.link.prev",
+    "description": "Activate the previous link",
+    "tags": [
+      "markdown",
+      "user"
+    ]
+  },
+  {
+    "id": "markdown.link.open",
+    "description": "Open the active link",
+    "tags": [
+      "markdown",
+      "user"
+    ]
+  },
+  {
+    "id": "markdown.code.yank",
+    "description": "Copy the code block under the viewport",
+    "params": [
+      {
+        "name": "index",
+        "type": "int",
+        "description": "code block index"
+      }
+    ],
+    "tags": [
+      "markdown",
+      "user"
+    ]
+  },
+  {
+    "id": "input.line.start",
+    "description": "Move cursor to the start of the line",
+    "tags": [
+      "input",
+      "readline"
+    ]
+  },
+  {
+    "id": "input.line.end",
+    "description": "Move cursor to the end of the line",
+    "tags": [
+      "input",
+      "readline"
+    ]
+  },
+  {
+    "id": "input.char.left",
+    "description": "Move cursor back one character",
+    "tags": [
+      "input",
+      "readline"
+    ]
+  },
+  {
+    "id": "input.char.right",
+    "description": "Move cursor forward one character",
+    "tags": [
+      "input",
+      "readline"
+    ]
+  },
+  {
+    "id": "input.word.left",
+    "description": "Move cursor back one word",
+    "tags": [
+      "input",
+      "readline"
+    ]
+  },
+  {
+    "id": "input.word.right",
+    "description": "Move cursor forward one word",
+    "tags": [
+      "input",
+      "readline"
+    ]
+  },
+  {
+    "id": "input.backspace",
+    "description": "Delete the character before the cursor",
+    "tags": [
+      "input",
+      "readline"
+    ]
+  },
+  {
+    "id": "input.delete.char",
+    "description": "Delete the character under the cursor",
+    "tags": [
+      "input",
+      "readline"
+    ]
+  },
+  {
+    "id": "input.kill.word.back",
+    "description": "Delete the word before the cursor into the kill ring",
+    "tags": [
+      "input",
+      "readline"
+    ]
+  },
+  {
+    "id": "input.kill.word.forward",
+    "description": "Delete the word after the cursor into the kill ring",
+    "tags": [
+      "input",
+      "readline"
+    ]
+  },
+  {
+    "id": "input.kill.line.back",
+    "description": "Delete from the cursor to the start of the line",
+    "tags": [
+      "input",
+      "readline"
+    ]
+  },
+  {
+    "id": "input.kill.line.forward",
+    "description": "Delete from the cursor to the end of the line",
+    "tags": [
+      "input",
+      "readline"
+    ]
+  },
+  {
+    "id": "input.transpose",
+    "description": "Transpose the two characters before the cursor",
+    "tags": [
+      "input",
+      "readline"
+    ]
+  },
+  {
+    "id": "input.yank.kill",
+    "description": "Insert the last killed text at the cursor",
+    "tags": [
+      "input",
+      "readline"
+    ]
+  },
+  {
+    "id": "property.open",
+    "description": "Inspect and edit every property",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "settings.open",
+    "description": "Inspect and edit settings",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "relation.list",
+    "description": "Inspect document relations",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "relation.put",
+    "description": "Create a relation",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "relation.remove",
+    "description": "Remove a relation",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "form.toggle",
+    "description": "Toggle a bool or cycle an enum",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "form.pick",
+    "description": "Choose a reference, path, or enum",
+    "tags": [
+      "user"
+    ]
+  },
+  {
+    "id": "count.push",
+    "description": "Accumulate a numeric count prefix"
+  }
+]

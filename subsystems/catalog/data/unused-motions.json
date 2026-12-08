@@ -1,0 +1,11 @@
+[
+  "motion.word.next",
+  "motion.word.prev",
+  "motion.word.end",
+  "motion.group.next",
+  "motion.group.prev",
+  "motion.left",
+  "motion.right",
+  "motion.start",
+  "motion.end"
+]

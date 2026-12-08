@@ -1,0 +1,65 @@
+[
+  {
+    "name": "clipboard",
+    "type": "bool",
+    "default": true
+  },
+  {
+    "name": "docs.hide-archived",
+    "type": "bool",
+    "default": true
+  },
+  {
+    "name": "docs.roots",
+    "type": "string",
+    "default": [
+      "~/hub/o-plans",
+      "~/claude/docs"
+    ],
+    "repeatable": true
+  },
+  {
+    "name": "listRatio",
+    "type": "float",
+    "default": 0.45
+  },
+  {
+    "name": "matchMode",
+    "type": "string",
+    "default": "substring",
+    "enum": [
+      "substring",
+      "fuzzy",
+      "regex"
+    ]
+  },
+  {
+    "name": "stackWidth",
+    "type": "float",
+    "default": 100
+  },
+  {
+    "name": "web.useDaemon",
+    "type": "bool",
+    "default": true
+  },
+  {
+    "name": "trail.placement",
+    "type": "string",
+    "default": "header",
+    "enum": [
+      "header",
+      "title",
+      "off"
+    ]
+  },
+  {
+    "name": "properties.layout",
+    "type": "string",
+    "default": "form",
+    "enum": [
+      "form",
+      "compact"
+    ]
+  }
+]

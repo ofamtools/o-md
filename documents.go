@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"ofam.dev/o-md/subsystems/rendering"
 	"ofam.dev/ochazuke/core"
 	"ofam.dev/ochazuke/widgets/form"
 	"ofam.dev/ochazuke/widgets/pathpicker"
@@ -18,15 +20,7 @@ import (
 // The document list and the actions on documents: every change goes
 // through the Store, then the list is walked again so it shows the disk.
 
-func listColumns() []table.Column {
-	return []table.Column{
-		{Key: cellTitle, Title: "Title"},
-		{Key: cellFolder, Title: "Folder"},
-		{Key: cellModified, Title: "Modified", Width: 16},
-		{Key: cellTasks, Title: "☐", Align: "right"},
-		{Key: cellNotes, Title: "✎", Align: "right"},
-	}
-}
+func listColumns() []table.Column { return catalogValue[[]table.Column]("columns") }
 
 // reload walks the roots again (plus the files opened by path) and keeps
 // the cursor on focusPath when given, else on the focused document.
@@ -37,7 +31,12 @@ func (env *Env) reload(a *App, focusPath string) {
 			keep = row.Path
 		}
 	}
-	rows, err := env.St.docRows("", false, a.ShowArchived || !env.St.HideArchived)
+	page, err := env.St.page("", false, a.ShowArchived || !env.St.HideArchived, nil)
+	a.Coverage = page.Coverage()
+	rows := make([]docRow, 0, page.ItemCount())
+	for _, record := range page.Records() {
+		rows = append(rows, rowFromRecord(docRow{}, record))
+	}
 	if err != nil {
 		a.fail("listing: " + err.Error())
 	}
@@ -59,15 +58,25 @@ func (env *Env) reload(a *App, focusPath string) {
 		if r.Archived {
 			mod = "▣ " + mod
 		}
-		a.base[i] = table.Row{ID: r.ID, Ref: &core.Ref{Kind: docKind, ID: r.ID}, Cells: map[string]any{
-			cellTitle: r.Title, cellFolder: r.Folder, cellModified: mod,
-			cellTasks: blankZero(r.OpenTasks), cellNotes: blankZero(r.OpenNotes),
-			cellRoot: tilde(r.Root), cellPath: tilde(r.Path),
-		}}
+		values, propertyErr := env.St.Properties(r.ID)
+		if propertyErr != nil {
+			a.warn(propertyErr.Error())
+		}
+		values = defaultsForProperties(values)
+		cells := rendering.Cells(docFields(), values)
+		cells[cellTitle] = r.Title
+		cells[cellFolder] = r.Folder
+		cells[cellModified] = mod
+		cells[cellTasks] = blankZero(r.OpenTasks)
+		cells[cellNotes] = blankZero(r.OpenNotes)
+		cells[cellRoot] = tilde(r.Root)
+		cells[cellPath] = tilde(r.Path)
+		a.base[i] = table.Row{ID: r.ID, Ref: &core.Ref{Kind: docKind, ID: r.ID}, Cells: cells}
 	}
 	if a.NS != "" && !slices.ContainsFunc(rows, func(r docRow) bool { return tilde(r.Root) == a.NS }) {
 		a.NS = ""
 	}
+	a.List.Columns = propertyColumns(a.base)
 	a.reproject()
 	if keep != "" {
 		a.focusRow(a.idOf(keep))
@@ -90,7 +99,7 @@ func (a *App) reproject() {
 	keep, onRow := a.focusedID()
 	var rows []table.Row
 	for _, r := range a.base {
-		if a.NS == "" || r.Cells[cellRoot] == a.NS {
+		if a.NS == "" || tilde(fmt.Sprint(r.Cells[cellRoot])) == a.NS {
 			rows = append(rows, r)
 		}
 	}
@@ -168,9 +177,7 @@ func (f docFormData) clone() docFormData {
 func (env *Env) docForm(action string) fn {
 	return func(s core.State, a *App, c core.Command) (core.State, []core.Effect) {
 		row, ok := a.focusedDoc()
-		str := func(name, desc string, req bool) core.ParamSpec {
-			return core.ParamSpec{Name: name, Type: core.ParamString, Required: req, Description: desc}
-		}
+		definition := catalogValue[map[string]formDefinition]("forms")[action]
 		var m *form.Model
 		switch action {
 		case "new":
@@ -181,18 +188,18 @@ func (env *Env) docForm(action string) fn {
 			if roots := env.St.roots(""); root == "" && len(roots) > 0 {
 				root = tilde(roots[0])
 			}
-			m = form.New("New document", []core.ParamSpec{str("name", "file name (.md is added)", false), str("root", "directory", true)},
+			m = rendering.Form(definition.Title, definition.Fields,
 				map[string]any{"name": "", "root": root})
 		case "rename", "move":
 			if !ok {
 				a.warn("no document under the cursor")
 				return s, nil
 			}
-			val, title, desc := filepath.Base(row.Path), "Rename "+filepath.Base(row.Path), "new name (stays in its directory) or path"
+			val, title := filepath.Base(row.Path), definition.Title+" "+filepath.Base(row.Path)
 			if action == "move" {
-				val, title, desc = tilde(row.Path), "Move "+filepath.Base(row.Path), "new path (never overwrites)"
+				val = tilde(row.Path)
 			}
-			m = form.New(title, []core.ParamSpec{str("to", desc, true)}, map[string]any{"to": val})
+			m = rendering.Form(title, definition.Fields, map[string]any{"to": val})
 		}
 		m.SubmitLabel = "Apply (enter) · esc cancels"
 		return openModal(s, modalForm, "form", docFormData{M: m, Action: action, Path: row.Path}), nil
@@ -219,6 +226,14 @@ func (env *Env) formCmd(s core.State, a *App, c core.Command) (core.State, []cor
 			}
 			a.fail("not applied — " + strings.Join(msgs, "; "))
 			return setModalData(s, modalForm, f), nil
+		}
+		if f.Action == "properties" || f.Action == "settings" || f.Action == "relation" {
+			next, err := env.applyPropertyForm(s, a, f)
+			if err != nil {
+				a.fail(err.Error())
+				return setModalData(s, modalForm, f), nil
+			}
+			return next, nil
 		}
 		val := func(k string) string { v, _ := f.M.Values[k].(string); return strings.TrimSpace(v) }
 		switch f.Action {
@@ -247,6 +262,7 @@ func (env *Env) formCmd(s core.State, a *App, c core.Command) (core.State, []cor
 		return closeModal(s, modalForm), nil
 	default:
 		res, _ := f.M.HandleCommand(c)
+		s = env.propertyPicker(s, a, f, res)
 		if res.Cancelled {
 			a.info("cancelled")
 			return closeModal(s, modalForm), nil
@@ -318,8 +334,10 @@ func (env *Env) trash(s core.State, a *App, c core.Command) (core.State, []core.
 
 // choice is the generic picker modal's data: what a pick does.
 type choice struct {
-	Kind string // namespace, restore
-	M    *picker.Model
+	Kind  string // namespace, restore
+	M     *picker.Model
+	Field string
+	Index int
 }
 
 func (env *Env) restorePick(s core.State, a *App, c core.Command) (core.State, []core.Effect) {
@@ -404,6 +422,24 @@ func (env *Env) pickCmd(id string) fn {
 			return s, []core.Effect{dispatch(core.Command{ID: picked.ID, Source: "palette", Actor: core.Actor{Kind: "user"}})}
 		}
 		switch ch.Kind {
+		case "property":
+			f, ok := modalData(s, modalForm).(docFormData)
+			if ok {
+				f = f.clone()
+				f.M.SetChoice(ch.Field, ch.Index, picked.ID)
+				s = setModalData(s, modalForm, f)
+			}
+		case "relation":
+			s = env.relationForm(s, a, picked.ID)
+		case "relation.remove":
+			var relation Relation
+			if err := json.Unmarshal([]byte(picked.ID), &relation); err != nil {
+				a.fail(err.Error())
+			} else if err := env.St.RemoveRelation(relation); err != nil {
+				a.fail(err.Error())
+			} else {
+				a.note("relation removed")
+			}
 		case "namespace":
 			a.NS = picked.ID
 			a.reproject()
@@ -536,4 +572,25 @@ func (env *Env) helpScroll(s core.State, a *App, c core.Command) (core.State, []
 	}
 	off = min(max(off, 0), max(total-page, 0))
 	return setModalData(s, modalHelp, off), nil
+}
+
+func propertyColumns(rows []table.Row) []table.Column {
+	columns := listColumns()
+	seen := map[string]bool{}
+	for _, column := range columns {
+		seen[column.Key] = true
+	}
+	extras := map[string]bool{}
+	for _, row := range rows {
+		for key := range row.Cells {
+			if !seen[key] {
+				extras[key] = true
+			}
+		}
+	}
+	keys := slices.Sorted(maps.Keys(extras))
+	for _, key := range keys {
+		columns = append(columns, table.Column{Key: key, Title: key})
+	}
+	return columns
 }

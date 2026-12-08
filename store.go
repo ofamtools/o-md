@@ -4,15 +4,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
 	"ofam.dev/o-md/internal/mdtext"
+	"ofam.dev/o-md/subsystems/documents"
+	"ofam.dev/o-md/subsystems/values"
 )
 
 // The document store: the Markdown files under the docs roots and the
@@ -26,15 +26,7 @@ const (
 	docKind = Namespace + ".document"
 	// rootsSetting names the directories the document list walks.
 	rootsSetting = "docs.roots"
-	// maxDocs caps one listing.
-	maxDocs = 2000
 )
-
-// defaultRoots are docs.roots' default.
-var defaultRoots = []string{"~/hub/o-plans", "~/claude/docs"}
-
-// skipDirs are never walked.
-var skipDirs = []string{".git", ".worktrees", "node_modules"}
 
 // docRow is one document as listed: its identity, where it lies and what
 // is open in it.
@@ -103,7 +95,13 @@ func (s *Store) roots(extra string) []string {
 	} else if s.Roots != nil {
 		raw = slices.Clone(s.Roots)
 	} else {
-		raw = slices.Clone(defaultRoots)
+		if roots, ok := defaultSettings[rootsSetting].([]any); ok {
+			for _, root := range roots {
+				if text, ok := root.(string); ok {
+					raw = append(raw, text)
+				}
+			}
+		}
 	}
 	raw = append(raw, splitList(extra)...)
 	var out []string
@@ -170,70 +168,27 @@ func (s *Store) List(extra string, archivedOnly bool) ([]docRow, error) {
 }
 
 func (s *Store) docRows(extra string, archivedOnly, withArchived bool) ([]docRow, error) {
-	seen := map[string]bool{}
-	var rows []docRow
-	add := func(root, path string) {
-		if seen[path] || len(rows) >= maxDocs {
-			return
-		}
-		seen[path] = true
-		if row, err := s.rawRow(root, path); err == nil {
-			rows = append(rows, row)
-		}
+	page, err := s.page(extra, archivedOnly, withArchived, nil)
+	if err != nil {
+		return nil, err
 	}
-	for _, root := range s.roots(extra) {
-		if !archivedOnly {
-			walkMarkdown(root, func(p string) { add(root, p) })
-		}
-		if withArchived {
-			walkMarkdown(filepath.Join(root, ".archive"), func(p string) { add(root, p) })
-		}
+	rows := make([]docRow, 0, page.ItemCount())
+	for _, r := range page.Records() {
+		rows = append(rows, rowFromRecord(docRow{}, r))
 	}
-	for _, dir := range s.projectDirs() {
-		if !archivedOnly {
-			matches, _ := filepath.Glob(filepath.Join(dir, "*.md"))
-			for _, p := range matches {
-				add(dir, p)
-			}
-			walkMarkdown(filepath.Join(dir, "docs"), func(p string) { add(dir, p) })
-		}
-		if withArchived {
-			walkMarkdown(filepath.Join(dir, ".archive"), func(p string) { add(dir, p) })
-		}
-	}
-	sort.SliceStable(rows, func(i, j int) bool {
-		if rows[i].Modified != rows[j].Modified {
-			return rows[i].Modified > rows[j].Modified
-		}
-		return rows[i].Path < rows[j].Path
-	})
-	if rows == nil {
-		rows = []docRow{}
-	}
-	return rows, s.state.identify(rows)
+	return rows, nil
 }
-
-// walkMarkdown calls fn with every *.md file under root, skipping skipDirs
-// and hidden directories; a missing root is no files.
-func walkMarkdown(root string, fn func(string)) {
-	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			if p == root {
-				return fs.SkipAll
-			}
-			return nil
-		}
-		if d.IsDir() {
-			if p != root && (slices.Contains(skipDirs, d.Name()) || strings.HasPrefix(d.Name(), ".")) {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		if strings.HasSuffix(strings.ToLower(d.Name()), ".md") && !strings.HasPrefix(d.Name(), ".") {
-			fn(p)
-		}
-		return nil
+func (s *Store) Page(extra string, archivedOnly bool, p *values.Pagination) (values.DataPage, error) {
+	return s.page(extra, archivedOnly, archivedOnly || !s.HideArchived, p)
+}
+func (s *Store) page(extra string, archivedOnly, withArchived bool, p *values.Pagination) (values.DataPage, error) {
+	q := values.Query{Roots: s.roots(extra), Projects: s.projectDirs(), ArchivedOnly: archivedOnly, WithArchived: withArchived}
+	collection := documents.NewCollection(s.state.backend(), q, func(root, path string) (values.Record, error) {
+		row, err := s.rawRow(root, path)
+		return values.NewRecord(docKind, row.ID, rowProperties(row)), err
 	})
+	collection.Discover()
+	return collection.Page(p), nil
 }
 
 // rawRow is the row of the file at path under root, without an identity.
@@ -243,7 +198,7 @@ func (s *Store) rawRow(root, path string) (docRow, error) {
 		return docRow{}, err
 	}
 	modified := ""
-	if info, err := os.Stat(path); err == nil {
+	if info, err := documents.NewFiles().Stat(path); err == nil {
 		modified = info.ModTime().UTC().Format(time.RFC3339Nano)
 	}
 	row := docRow{ID: path, Title: docTitle(src, path), Path: path, Root: root, Modified: modified}
@@ -275,7 +230,7 @@ func (s *Store) Row(path string) (docRow, error) {
 		return row, err
 	}
 	rows := []docRow{row}
-	if err := s.state.identify(rows); err != nil {
+	if err := s.state.observe(rows); err != nil {
 		return docRow{}, err
 	}
 	return rows[0], nil
@@ -343,35 +298,27 @@ func (s *Store) Create(name, root string, content *string) (docRow, error) {
 	if content != nil {
 		text = *content
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := documents.NewFiles().Mkdir(dir, 0o755); err != nil {
 		return docRow{}, err
 	}
-	var row docRow
-	err = s.state.transaction(true, func(state *documentRecords) error {
-		path := filepath.Join(dir, base+".md")
-		for n := 2; ; n++ {
-			err := writeNewDocument(path, text)
-			if errors.Is(err, os.ErrExist) {
-				path = filepath.Join(dir, fmt.Sprintf("%s-%d.md", base, n))
-				continue
-			}
-			if err != nil {
-				return err
-			}
-			state.rollback = func() error { return os.Remove(path) }
-			row, err = s.rawRow(s.rootOf(path), path)
-			if err != nil {
-				return err
-			}
-			rows := []docRow{row}
-			if err := state.identify(rows); err != nil {
-				return err
-			}
-			row = rows[0]
-			return nil
+	path := filepath.Join(dir, base+".md")
+	for n := 2; ; n++ {
+		err = writeNewDocument(path, text)
+		if errors.Is(err, os.ErrExist) {
+			path = filepath.Join(dir, fmt.Sprintf("%s-%d.md", base, n))
+			continue
 		}
-	})
-	return row, err
+		if err != nil {
+			return docRow{}, err
+		}
+		row, err := s.rawRow(s.rootOf(path), path)
+		if err != nil {
+			return docRow{}, errors.Join(err, documents.NewFiles().Remove(path))
+		}
+		r, err := s.state.backend().Apply(values.Change{Operation: "adopt", Ref: path, Rollback: func() error { return documents.NewFiles().Remove(path) }})
+		return rowFromRecord(row, r), err
+	}
+
 }
 
 // Rename moves the document at path: a bare name stays in its directory,
@@ -386,7 +333,7 @@ func (s *Store) Rename(path, to string) (docRow, error) {
 	if dest == path {
 		return s.Row(path)
 	}
-	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+	if err := documents.NewFiles().Mkdir(filepath.Dir(dest), 0o755); err != nil {
 		return docRow{}, err
 	}
 	if err := s.state.move(path, dest); err != nil {

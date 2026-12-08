@@ -1,0 +1,185 @@
+[
+  {
+    "name": "list",
+    "action": "list",
+    "usage": "o-md list [--root DIR] [--archived] [--scratch] [--format table|json|paths]",
+    "summary": "list Markdown documents under docs roots",
+    "args": "[--root DIR] [--archived] [--scratch] [--format table|json|paths]",
+    "aliases": []
+  },
+  {
+    "name": "show",
+    "action": "show",
+    "usage": "o-md show ID|PATH [--json]            print the document's Markdown (--json: its record)",
+    "summary": "print a document's Markdown (--json for its record)",
+    "args": "ID|PATH [--json]",
+    "aliases": [
+      "read"
+    ]
+  },
+  {
+    "name": "read",
+    "action": "show",
+    "usage": "o-md read ID|PATH [--json]            (= show)"
+  },
+  {
+    "name": "new",
+    "action": "create",
+    "usage": "o-md new [NAME] [--root DIR] [--content TEXT|-]   create NAME.md (never over a file)",
+    "summary": "create NAME.md in a docs root",
+    "args": "[NAME] [--root DIR] [--content TEXT|-]",
+    "aliases": [
+      "create"
+    ]
+  },
+  {
+    "name": "create",
+    "action": "create",
+    "usage": "o-md create [NAME] [--root DIR] [--content TEXT|-]   (= new)"
+  },
+  {
+    "name": "rename",
+    "action": "rename",
+    "usage": "o-md rename ID|PATH TO               rename (a name) or move (a path); never overwrites",
+    "summary": "rename or move a document without overwriting",
+    "args": "ID|PATH TO",
+    "aliases": [
+      "move"
+    ]
+  },
+  {
+    "name": "move",
+    "action": "rename",
+    "usage": "o-md move ID|PATH TO                 (= rename)"
+  },
+  {
+    "name": "archive",
+    "action": "archive",
+    "usage": "o-md archive ID|PATH                 move the document under ROOT/.archive",
+    "summary": "move a document under ROOT/.archive",
+    "args": "ID|PATH",
+    "aliases": []
+  },
+  {
+    "name": "restore",
+    "action": "restore",
+    "usage": "o-md restore ID|PATH                 bring it back from .archive or the system trash",
+    "summary": "restore a document from .archive or system trash",
+    "args": "ID|PATH",
+    "aliases": []
+  },
+  {
+    "name": "trash",
+    "action": "trash",
+    "usage": "o-md trash [list] | o-md trash ID|PATH   list trashed documents, or move one to the system trash",
+    "summary": "list trashed documents or move one to system trash",
+    "args": "[list] | ID|PATH",
+    "aliases": []
+  },
+  {
+    "name": "scratch",
+    "action": "scratch",
+    "usage": "o-md scratch [--json]                list scratch buffers, newest first",
+    "summary": "list scratch buffers, newest first",
+    "args": "[--json]",
+    "aliases": []
+  },
+  {
+    "name": "notes",
+    "action": "notes",
+    "usage": "o-md notes FILE [--item MATCH] [--unresolved] [--unsent] [--format jsonl|prompt]",
+    "summary": "list notes on a document",
+    "args": "FILE [--item MATCH] [--unresolved] [--unsent] [--format jsonl|prompt]",
+    "aliases": []
+  },
+  {
+    "name": "note",
+    "action": "note",
+    "usage": "o-md note FILE --item MATCH|--reply ID|--edit ID|--resolve ID|--unresolve ID|--delete ID [--author NAME] [TEXT|-]",
+    "summary": "add, reply, edit, resolve, or delete a note",
+    "args": "FILE --item MATCH|--reply ID|--edit ID|--resolve ID|--unresolve ID|--delete ID [--author NAME] [TEXT|-]",
+    "aliases": []
+  },
+  {
+    "name": "check",
+    "action": "check",
+    "usage": "o-md check FILE --item MATCH",
+    "summary": "check a checklist item in a document",
+    "args": "FILE --item MATCH",
+    "aliases": []
+  },
+  {
+    "name": "uncheck",
+    "action": "uncheck",
+    "usage": "o-md uncheck FILE --item MATCH",
+    "summary": "uncheck a checklist item in a document",
+    "args": "FILE --item MATCH",
+    "aliases": []
+  },
+  {
+    "name": "send",
+    "action": "send",
+    "usage": "o-md send FILE --pane ID [--now] [--dry-run]",
+    "summary": "send a document's notes to a pane",
+    "args": "FILE --pane ID [--now] [--dry-run]",
+    "aliases": []
+  },
+  {
+    "name": "render",
+    "action": "render",
+    "usage": "o-md render ID|PATH|- [--out FILE] [--title TITLE]   the document as a standalone HTML page (--out: write FILE, print its path)",
+    "summary": "render a document as a standalone HTML page",
+    "args": "ID|PATH|- [--out FILE] [--title TITLE]",
+    "aliases": []
+  },
+  {
+    "name": "open",
+    "action": "open",
+    "usage": "o-md open ID|PATH|- [--no-render] [--static] [--title TITLE]   open the document in the web viewer: mtm's live page when its daemon serves it, else a rendered page (--static: always)",
+    "summary": "render a document and open it in the web viewer",
+    "args": "ID|PATH|- [--no-render] [--static] [--title TITLE]",
+    "aliases": []
+  },
+  {
+    "name": "catalog",
+    "action": "catalog",
+    "usage": "o-md catalog                         the extension manifest (JSON) a host mounts",
+    "summary": "print the universal JSON catalog",
+    "args": ""
+  },
+  {
+    "name": "query",
+    "action": "query",
+    "usage": "o-md query [TEXT]                    the documents as {\"items\": [...], \"total\": n} (read-only)",
+    "summary": "query document records with explicit coverage",
+    "args": "[TEXT] [--offset N] [--limit N]"
+  },
+  {
+    "name": "property",
+    "action": "properties",
+    "usage": "o-md property ID|PATH [NAME=VALUE ...]",
+    "args": "ID|PATH [NAME=VALUE ...]",
+    "summary": "inspect and edit every document property"
+  },
+  {
+    "name": "relations",
+    "action": "relations",
+    "usage": "o-md relations ID|PATH",
+    "args": "ID|PATH",
+    "summary": "list document relations"
+  },
+  {
+    "name": "relate",
+    "action": "relate",
+    "usage": "o-md relate ID|PATH KIND TARGET [--text TEXT]",
+    "args": "ID|PATH KIND TARGET [--text TEXT]",
+    "summary": "put a document relation"
+  },
+  {
+    "name": "unrelate",
+    "action": "unrelate",
+    "usage": "o-md unrelate ID|PATH KIND TARGET",
+    "args": "ID|PATH KIND TARGET",
+    "summary": "remove a document relation"
+  }
+]

@@ -12,6 +12,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"ofam.dev/o-md/subsystems/catalog"
+	"ofam.dev/o-md/subsystems/values"
+	"ofam.dev/o-md/subsystems/workspace"
 	"ofam.dev/ochazuke/config"
 	"ofam.dev/ochazuke/core"
 	otea "ofam.dev/ochazuke/tea"
@@ -49,20 +52,22 @@ const (
 )
 
 // sortKeys are what s cycles through ("" is newest first, the store order).
-var sortKeys = []string{"", cellTitle, cellFolder, cellModified, cellTasks, cellNotes}
+var sortKeys = catalogValue[[]string]("sort")
 
 // groupKeys are what g b cycles through.
-var groupKeys = []string{"", cellFolder, cellRoot}
+var groupKeys = catalogValue[[]string]("group")
 
-var cellNames = map[string]string{"": "newest first", cellTitle: "title", cellFolder: "folder", cellModified: "modified", cellTasks: "open tasks", cellNotes: "open notes", cellRoot: "root"}
+var cellNames = catalogValue[map[string]string]("cell-names")
 
 // App is the page state, kept by value in the page frame's Data. Handlers
 // copy it, change the copy and store it back.
 type App struct {
-	Docs  []docRow
-	Extra []string // files opened by path that lie under no root, kept listed
-	base  []table.Row
-	List  table.Model
+	Coverage values.Coverage
+	Pair     workspace.LocationPair
+	Docs     []docRow
+	Extra    []string // files opened by path that lie under no root, kept listed
+	base     []table.Row
+	List     table.Model
 
 	Query     string
 	QueryLine input.Line
@@ -117,24 +122,28 @@ func (a *App) fail(msg string) { a.Status, a.Tone = msg, "error" }
 
 // Env is the immutable session configuration shared by handlers and the view.
 type Env struct {
-	St       *Store
-	Km       *core.Keymap
-	Bindings []core.Binding
-	Specs    []core.CommandSpec
-	Theme    ui.Theme
-	Copy     func(string) error // nil: yanks stay in the register only
-	FS       pathpicker.FS
-	Cwd      string
-	Getenv   func(string) string
-	Self     string // this program, run for verbs that leave the TUI (doc.web)
-	Match    table.MatchMode
-	Ratio    float64
-	StackW   int
-	Notes    []string
+	Catalog        *catalog.Catalog
+	Trail          string
+	PropertyLayout string
+	St             *Store
+	Km             *core.Keymap
+	Bindings       []core.Binding
+	Specs          []core.CommandSpec
+	Theme          ui.Theme
+	Copy           func(string) error // nil: yanks stay in the register only
+	FS             pathpicker.FS
+	Cwd            string
+	Getenv         func(string) string
+	Self           string // this program, run for verbs that leave the TUI (doc.web)
+	Match          table.MatchMode
+	Ratio          float64
+	StackW         int
+	Notes          []string
 }
 
 // Config is what main (or a test) supplies to build an Env.
 type Config struct {
+	Catalog  *catalog.Catalog
 	Bindings []core.Binding
 	Theme    *ui.Theme
 	Settings *config.Settings
@@ -145,18 +154,9 @@ type Config struct {
 	Notes    []string
 }
 
-// defaultSettings are the recognized settings.json keys and their defaults.
-var defaultSettings = map[string]any{
-	rootsSetting:         []any{"~/hub/o-plans", "~/claude/docs"}, // the directories the list walks
-	"docs.hide-archived": true,                                    // leave ROOT/.archive out of the list (. shows it)
-	"matchMode":          "substring",                             // filter and palette match mode: substring, fuzzy or regex
-	"listRatio":          0.45,                                    // list share of the split, 0.2 to 0.8
-	"stackWidth":         100,                                     // below this width the reader stacks under the list
-	"clipboard":          true,                                    // copy yanks to the system clipboard
-	useDaemonSetting:     true,                                    // open reuses the running mtm daemon's live page ($O_MD_STATIC=1 also turns it off)
-}
+var defaultSettings = catalogValue[map[string]any]("settings")
 
-var modes = []core.Mode{{Name: "normal"}, {Name: "input"}, {Name: "palette"}, {Name: "files"}, {Name: "help"}, {Name: "form"}, {Name: "choose"}}
+var modes = catalogValue[[]core.Mode]("modes")
 
 func newEnv(st *Store, cfg Config) *Env {
 	env := &Env{St: st, Theme: ui.DefaultDarkTheme(), Copy: cfg.Copy, FS: cfg.FS, Cwd: cfg.Cwd, Getenv: cfg.Getenv, Notes: cfg.Notes}
@@ -168,6 +168,10 @@ func newEnv(st *Store, cfg Config) *Env {
 	}
 	if env.Getenv == nil {
 		env.Getenv = os.Getenv
+	}
+	env.Catalog = cfg.Catalog
+	if env.Catalog == nil {
+		env.Catalog = vocabulary
 	}
 	env.Self = "o-md"
 	if self, err := os.Executable(); err == nil {
@@ -186,13 +190,16 @@ func newEnv(st *Store, cfg Config) *Env {
 	}
 	env.Ratio = min(max(set.Float("listRatio", 0.45), 0.2), 0.8)
 	env.StackW = set.Int("stackWidth", 100)
-	env.Specs = commandSpecs()
+	env.Specs = catalogEntry[[]core.CommandSpec](env.Catalog, "commands")
+	modes := catalogEntry[[]core.Mode](env.Catalog, "modes")
+	env.Trail = set.String("trail.placement", "header")
+	env.PropertyLayout = set.String("properties.layout", "form")
 	for _, d := range config.CheckBindings(modes, cfg.Bindings, env.Specs...) {
 		if d.Severity == config.SevError {
 			env.Notes = append(env.Notes, fmt.Sprintf("bindings.json #%d: %s", d.Index, d.Message))
 		}
 	}
-	env.Bindings = config.MergeBindings(defaultBindings(), cfg.Bindings)
+	env.Bindings = config.MergeBindings(catalogEntry[[]core.Binding](env.Catalog, "bindings"), cfg.Bindings)
 	km, err := core.NewKeymap(modes, env.Bindings, env.Specs...)
 	if err != nil && len(env.Notes) == 0 {
 		env.Notes = append(env.Notes, "bindings: "+strings.ReplaceAll(err.Error(), "\n", "; "))
@@ -225,235 +232,9 @@ func isMarkdown(name string) bool {
 
 // --- commands and bindings ------------------------------------------------------
 
-func commandSpecs() []core.CommandSpec {
-	user := func(id, desc string) core.CommandSpec {
-		return core.CommandSpec{ID: id, Description: desc, Tags: []string{"user"}}
-	}
-	internal := func(id, desc string) core.CommandSpec { return core.CommandSpec{ID: id, Description: desc} }
-	specs := []core.CommandSpec{
-		user("filter.open", "Filter the documents (title, folder, root, path)"),
-		user("filter.mode.cycle", "Cycle the filter match mode: substring, fuzzy, regex"),
-		user("filter.clear", "Clear the filter"),
-		user("sort.cycle", "Sort by the next field: newest, title, folder, modified, tasks, notes"),
-		user("sort.reverse", "Reverse the sort direction"),
-		user("group.cycle", "Group the list: by folder, by root, not grouped"),
-		user("group.collapse", "Collapse or expand the focused group"),
-		user("namespace.pick", "Show only the documents under one root (or all)"),
-		user("archived.toggle", "Show or hide archived documents (ROOT/.archive)"),
-		user("list.reload", "Walk the roots again"),
-		user("focus.toggle", "Move focus between the list and the reader"),
-		user("focus.reader", "Focus the reader"),
-		user("focus.list", "Focus the list"),
-		user("heading.next", "Scroll the reader to the next heading"),
-		user("heading.prev", "Scroll the reader to the previous heading"),
-		user("yank.code", "Copy the code block nearest the reader's top"),
-		user("yank.path", "Copy the document's path"),
-		user("doc.new", "Create a new document (never over a file)"),
-		user("doc.rename", "Rename the document's file (a name stays in its directory)"),
-		user("doc.move", "Move the document's file to another path (never overwrites)"),
-		user("doc.archive", "Archive the document (ROOT/.archive), or restore an archived one"),
-		user("doc.trash", "Move the document to the system trash (asks again)"),
-		user("doc.restore", "Bring a trashed document back from the system trash"),
-		user("doc.edit", "Open the document in $VISUAL / $EDITOR (else vi)"),
-		user("doc.web", "Render the document and open it in the web viewer"),
-		user("file.open", "Browse for a Markdown file to read"),
-		user("palette.open", "Open the command palette"),
-		user("help.open", "Show the active key bindings"),
-		user("app.close", "Quit"),
+func commandSpecs() []core.CommandSpec { return catalogValue[[]core.CommandSpec]("commands") }
 
-		internal("input.insert", "Type into the filter"),
-		internal("input.backspace", "Delete the last filter character"),
-		internal("input.accept", "Keep the filter and return to the list"),
-		internal("input.cancel", "Clear the filter and return to the list"),
-		internal("palette.insert", "Type into the palette query"),
-		internal("palette.backspace", "Delete the last query character"),
-		internal("palette.close", "Close the palette"),
-		internal("choose.insert", "Type into the picker query"),
-		internal("choose.backspace", "Delete the last query character"),
-		internal("choose.close", "Close the picker"),
-		internal(picker.CmdConfirm, "Choose the highlighted item"),
-		internal(picker.CmdModeCycle, "Cycle the match mode"),
-		internal("files.insert", "Type into the file filter"),
-		internal("files.backspace", "Delete a filter character, or go to the parent directory"),
-		internal("files.close", "Close the file picker"),
-		internal(pathpicker.CmdOpen, "Open the highlighted directory or file"),
-		internal(pathpicker.CmdParent, "Go to the parent directory"),
-		internal(pathpicker.CmdHiddenToggle, "Show or hide dotfiles"),
-		internal(pathpicker.CmdPreviewToggle, "Show or hide the preview"),
-		internal(pathpicker.CmdModeCycle, "Cycle the match mode"),
-		internal("help.close", "Close help"),
-		internal(form.CmdInsert, "Type into the field"),
-		internal(form.CmdBackspace, "Delete the last character"),
-		internal("form.clear", "Clear the field"),
-		internal(form.CmdSubmit, "Apply the form"),
-		internal(form.CmdCancel, "Discard the form"),
-		internal("clipboard.done", "Clipboard copy finished"),
-		internal("editor.done", "The editor exited"),
-		internal("viewer.done", "The web viewer was started"),
-	}
-	for _, sp := range markdown.Specs() {
-		sp.Tags = append(slices.Clone(sp.Tags), "user")
-		specs = append(specs, sp)
-	}
-	return append(specs, input.ReadlineSpecs()...)
-}
-
-func b(mode, keys, cmd, hint string) core.Binding {
-	return core.Binding{Mode: mode, Keys: strings.Fields(keys), Command: cmd, Hint: hint}
-}
-
-func sb(scope, mode, keys, cmd, hint string) core.Binding {
-	bd := b(mode, keys, cmd, hint)
-	bd.Scope = scope
-	return bd
-}
-
-func class(mode, cls, cmd string, args map[string]any, hint string) core.Binding {
-	return core.Binding{Mode: mode, Class: cls, Command: cmd, Args: args, Hint: hint}
-}
-
-// unusedMotions are standard motions neither the list nor the reader uses.
-var unusedMotions = []string{"motion.word.next", "motion.word.prev", "motion.word.end", "motion.group.next", "motion.group.prev", "motion.left", "motion.right", "motion.start", "motion.end"}
-
-func standard(mode string) []core.Binding {
-	var out []core.Binding
-	for _, bd := range core.StandardBindings(mode) {
-		if !slices.Contains(unusedMotions, bd.Command) {
-			out = append(out, bd)
-		}
-	}
-	return out
-}
-
-// defaultBindings is the built-in keymap. Help is generated from whatever
-// of it (plus user overrides) actually resolves.
-func defaultBindings() []core.Binding {
-	text := map[string]any{"text": "$text"}
-	out := []core.Binding{
-		b("normal", "/", "filter.open", "filter"),
-		b("normal", "alt+m", "filter.mode.cycle", "match mode"),
-		sb("list", "normal", "esc", "filter.clear", "clear filter"),
-		b("normal", "s", "sort.cycle", "sort"),
-		b("normal", "S", "sort.reverse", "reverse sort"),
-		b("normal", "g b", "group.cycle", "group"),
-		b("normal", "z a", "group.collapse", "fold group"),
-		b("normal", "g n", "namespace.pick", "root filter"),
-		b("normal", ".", "archived.toggle", "archived"),
-		b("normal", "R", "list.reload", "reload"),
-		b("normal", "ctrl+r", "list.reload", "reload"),
-		b("normal", "tab", "focus.toggle", "list / reader"),
-		sb("list", "normal", "enter", "focus.reader", "read"),
-		sb("list", "normal", "l", "focus.reader", "read"),
-		sb("markdown", "normal", "esc", "focus.list", "back to list"),
-		sb("markdown", "normal", "h", "focus.list", "back to list"),
-		sb("markdown", "normal", "enter", markdown.CmdLinkOpen, "open link"),
-		sb("markdown", "normal", "n", markdown.CmdLinkNext, "next link"),
-		sb("markdown", "normal", "N", markdown.CmdLinkPrev, "previous link"),
-		sb("markdown", "normal", "ctrl+n", markdown.CmdTOCNext, "next contents entry"),
-		sb("markdown", "normal", "ctrl+p", markdown.CmdTOCPrev, "previous contents entry"),
-		sb("markdown", "normal", "g o", markdown.CmdHeadingJump, "go to contents entry"),
-		b("normal", "t", markdown.CmdTOCToggle, "contents"),
-		b("normal", "]", "heading.next", "next heading"),
-		b("normal", "[", "heading.prev", "previous heading"),
-		b("normal", "y", "yank.code", "copy code block"),
-		b("normal", "Y", "yank.path", "copy path"),
-		b("normal", "a", "doc.new", "new doc"),
-		b("normal", "r", "doc.rename", "rename"),
-		b("normal", "m", "doc.move", "move"),
-		b("normal", "D", "doc.archive", "archive / restore"),
-		b("normal", "d d", "doc.trash", "trash"),
-		b("normal", "g u", "doc.restore", "restore from trash"),
-		b("normal", "e", "doc.edit", "edit in $EDITOR"),
-		b("normal", "g w", "doc.web", "open in the web viewer"),
-		b("normal", "ctrl+o", "file.open", "open file"),
-		b("normal", ":", "palette.open", "commands"),
-		b("normal", "?", "help.open", "help"),
-		b("normal", "q", "app.close", "quit"),
-		b("normal", "ctrl+c", "app.close", "quit"),
-	}
-	out = append(out, standard("normal")...)
-	nav := func(mode, next string) []core.Binding {
-		return []core.Binding{
-			b(mode, "down", "motion.down", next), b(mode, "ctrl+n", "motion.down", next),
-			b(mode, "up", "motion.up", "previous"), b(mode, "ctrl+p", "motion.up", "previous"),
-			b(mode, "pgdown", "motion.page.down", "page down"), b(mode, "pgup", "motion.page.up", "page up"),
-		}
-	}
-	out = append(out,
-		class("input", core.ClassPrintable, "input.insert", text, "type"),
-		class("input", core.ClassPaste, "input.insert", text, "paste"),
-		b("input", "backspace", "input.backspace", "delete"),
-		b("input", "enter", "input.accept", "keep filter"),
-		b("input", "esc", "input.cancel", "clear filter"),
-		b("input", "ctrl+c", "input.cancel", "clear filter"),
-		b("input", "alt+m", "filter.mode.cycle", "match mode"),
-		b("input", "tab", "filter.mode.cycle", "match mode"),
-	)
-	out = append(out, nav("input", "next document")...)
-	for _, m := range []string{"palette", "choose"} {
-		out = append(out,
-			class(m, core.ClassPrintable, m+".insert", text, "type"),
-			class(m, core.ClassPaste, m+".insert", text, "paste"),
-			b(m, "backspace", m+".backspace", "delete"),
-			b(m, "enter", picker.CmdConfirm, "choose"),
-			b(m, "esc", m+".close", "close"),
-			b(m, "ctrl+c", m+".close", "close"),
-			b(m, "alt+m", picker.CmdModeCycle, "match mode"),
-			b(m, "tab", picker.CmdModeCycle, "match mode"),
-		)
-		out = append(out, nav(m, "next")...)
-	}
-	out = append(out,
-		class("files", core.ClassPrintable, "files.insert", text, "filter"),
-		class("files", core.ClassPaste, "files.insert", text, "paste"),
-		b("files", "backspace", "files.backspace", "delete / parent dir"),
-		b("files", "enter", pathpicker.CmdOpen, "open"),
-		b("files", "right", pathpicker.CmdOpen, "open"),
-		b("files", "left", pathpicker.CmdParent, "parent dir"),
-		b("files", "esc", "files.close", "close"),
-		b("files", "ctrl+c", "files.close", "close"),
-		b("files", "tab", pathpicker.CmdPreviewToggle, "preview"),
-		b("files", "ctrl+t", pathpicker.CmdHiddenToggle, "dotfiles"),
-		b("files", "alt+m", pathpicker.CmdModeCycle, "match mode"),
-	)
-	out = append(out, nav("files", "next")...)
-	out = append(out,
-		class("form", core.ClassPrintable, form.CmdInsert, text, "type"),
-		class("form", core.ClassPaste, form.CmdInsert, text, "paste"),
-		b("form", "backspace", form.CmdBackspace, "delete"),
-		b("form", "ctrl+u", "form.clear", "clear field"),
-		b("form", "tab", "motion.down", "next field"),
-		b("form", "down", "motion.down", "next field"),
-		b("form", "shift+tab", "motion.up", "previous field"),
-		b("form", "up", "motion.up", "previous field"),
-		b("form", "enter", form.CmdSubmit, "apply"),
-		b("form", "esc", form.CmdCancel, "cancel"),
-		b("form", "ctrl+c", form.CmdCancel, "cancel"),
-
-		b("help", "esc", "help.close", "close"),
-		b("help", "q", "help.close", "close"),
-		b("help", "?", "help.close", "close"),
-		b("help", "ctrl+c", "help.close", "close"),
-	)
-	// Readline editing in every text line; a mode's own rows win.
-	for _, mode := range []string{"input", "palette", "choose", "files", "form"} {
-		taken := map[string]bool{}
-		for _, bd := range out {
-			if bd.Mode == mode && len(bd.Keys) > 0 {
-				taken[strings.Join(bd.Keys, " ")] = true
-			}
-		}
-		for _, rb := range input.ReadlineBindings(mode, "") {
-			k := strings.Join(rb.Keys, " ")
-			if taken[k] {
-				continue
-			}
-			taken[k] = true
-			out = append(out, rb)
-		}
-	}
-	return append(out, standard("help")...)
-}
+func defaultBindings() []core.Binding { return catalogValue[[]core.Binding]("bindings") }
 
 // --- engine -----------------------------------------------------------------------
 
@@ -493,7 +274,9 @@ func (env *Env) syncReader(a *App) {
 		}
 		return
 	}
-	if row.Path == a.ReaderPath {
+	a.Pair.Reveal(row.Path)
+	a.Pair.FocusSurface(a.Focus)
+	if a.Pair.Location() == a.ReaderPath {
 		return
 	}
 	a.loadReader(row)
@@ -746,10 +529,17 @@ func newEngine(env *Env) *core.Engine {
 		return s, nil
 	})
 
+	h("property.open", env.propertyOpen)
+	h("settings.open", env.settingsOpen)
+	h("relation.list", env.relationList)
+	h("relation.remove", env.relationRemove)
+	h("relation.put", func(s core.State, a *App, c core.Command) (core.State, []core.Effect) {
+		return env.relationForm(s, a, ""), nil
+	})
 	h("doc.new", env.docForm("new"))
 	h("doc.rename", env.docForm("rename"))
 	h("doc.move", env.docForm("move"))
-	for _, id := range append([]string{form.CmdInsert, form.CmdBackspace, "form.clear", form.CmdSubmit, form.CmdCancel}, input.ReadlineCommandIDs()...) {
+	for _, id := range append([]string{form.CmdInsert, form.CmdBackspace, "form.clear", form.CmdSubmit, form.CmdCancel, form.CmdToggle, form.CmdPick}, input.ReadlineCommandIDs()...) {
 		scoped("form", id, env.formCmd)
 	}
 	h("doc.archive", env.archive)
@@ -866,7 +656,7 @@ func (env *Env) readerCmd(s core.State, a *App, c core.Command) (core.State, []c
 			}
 		case markdown.CmdTOCToggle:
 			if a.Reader.ShowTOC {
-				a.info("contents shown · ctrl+n/ctrl+p select · g o jumps (reader focused) · ] [ headings")
+				a.info("contents shown · ctrl+n/ctrl+p select · g o jumps (reader focused) · alt+j/k headings")
 			}
 		}
 	}
@@ -937,7 +727,7 @@ func (env *Env) yank(a *App, text, what string) []core.Effect {
 // newShell builds the engine and tea shell; focus, when set, is a path to
 // open in the reader at start.
 func newShell(env *Env, focus string) *otea.Shell {
-	a := App{Match: env.Match, Ratio: env.Ratio, Focus: nodeList}
+	a := App{Match: env.Match, Ratio: env.Ratio, Focus: nodeList, Pair: workspace.NewLocationPair("", nodeList)}
 	a.List = *table.New(listColumns(), nil)
 	a.List.MatchMode = env.Match
 	env.reload(&a, "")
@@ -951,6 +741,8 @@ func newShell(env *Env, focus string) *otea.Shell {
 	}
 	initial := withApp(core.NewState(core.Frame{ID: pageID, Mode: "normal"}), a)
 	sh := otea.New(newEngine(env), initial, env.view, env.Theme)
+	sh.Renderer = ui.NewRenderer(ui.DefaultCacheEntries)
+	sh.Renderer.Trail.Placement = env.Trail
 	sh.OnPassThrough = func(e core.PassToWidgetEffect) tea.Cmd {
 		if e.Mouse == nil {
 			return nil

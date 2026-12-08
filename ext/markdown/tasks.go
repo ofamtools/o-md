@@ -1,4 +1,4 @@
-package mdtext
+package markdown
 
 import (
 	"bytes"
@@ -89,87 +89,4 @@ func taskOf(src []byte, box *east.TaskCheckBox) (Task, bool) {
 		start:   start,
 		end:     max(start, end),
 	}, true
-}
-
-// Markers: each task's text is rendered with a start marker before it and
-// an end marker after it, single private-use runes (one per task, so
-// wrapping cannot split one), which the rendered lines are searched for
-// and stripped from. The line holding a start marker is the task's first
-// line on screen, the one holding its end marker its last.
-const (
-	startMarker = rune(0xF0000)
-	endMarker   = rune(0xF8000)
-	maxMarkers  = 0x8000
-	// markerLead is the first byte of every start and end marker in
-	// UTF-8 (U+F0000 to U+FFFFF), so a line without it holds none.
-	markerLead = 0xF3
-)
-
-// marked is the source with every task's markers in place.
-func marked(source string, tasks []Task) string {
-	var b strings.Builder
-	at := 0
-	for i, t := range tasks {
-		if i >= maxMarkers {
-			break
-		}
-		b.WriteString(source[at:t.start])
-		b.WriteRune(startMarker + rune(i))
-		b.WriteString(source[t.start:t.end])
-		b.WriteRune(endMarker + rune(i))
-		at = t.end
-	}
-	b.WriteString(source[at:])
-	return b.String()
-}
-
-// spans finds and strips the markers of n tasks in rendered lines: per
-// task the first and last line it covers ({-1, -1} when Glamour dropped
-// it). A stripped marker's cell is given back as a space at the line's
-// end, so every line keeps Glamour's width.
-func spans(lines []string, n int) [][2]int {
-	out := make([][2]int, n)
-	for i := range out {
-		out[i] = [2]int{-1, -1}
-	}
-	if n == 0 {
-		return out
-	}
-	for i, line := range lines {
-		if !strings.ContainsFunc(line, func(r rune) bool { return isMarker(r, n) }) {
-			continue
-		}
-		var b strings.Builder
-		stripped := 0
-		for _, r := range line {
-			if !isMarker(r, n) {
-				b.WriteRune(r)
-				continue
-			}
-			stripped++
-			if r >= endMarker {
-				k := int(r - endMarker)
-				out[k][1] = i
-			} else {
-				k := int(r - startMarker)
-				if out[k][0] < 0 {
-					out[k][0] = i
-				}
-			}
-		}
-		lines[i] = b.String() + strings.Repeat(" ", stripped)
-	}
-	for i := range out {
-		switch {
-		case out[i][0] < 0:
-			out[i] = [2]int{-1, -1}
-		case out[i][1] < out[i][0]:
-			out[i][1] = out[i][0]
-		}
-	}
-	return out
-}
-
-func isMarker(r rune, n int) bool {
-	return r >= startMarker && r < startMarker+rune(n) || r >= endMarker && r < endMarker+rune(n)
 }

@@ -1,7 +1,7 @@
 package main
 
 import (
-	"os"
+	"ofam.dev/o-md/subsystems/documents"
 	"path/filepath"
 	"strings"
 )
@@ -126,6 +126,6 @@ const (
 
 // isDir reports whether path is a directory.
 func isDir(path string) bool {
-	info, err := os.Stat(path)
+	info, err := documents.NewFiles().Stat(path)
 	return err == nil && info.IsDir()
 }

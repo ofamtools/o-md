@@ -1,16 +1,19 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"os"
-	"os/exec"
 	"strings"
 
 	"ofam.dev/o-md/internal/mdtext"
+	"ofam.dev/o-md/subsystems/annotations"
+	"ofam.dev/o-md/subsystems/delivery"
+	"ofam.dev/o-md/subsystems/documents"
+	"ofam.dev/o-md/subsystems/formats"
+	"ofam.dev/o-md/subsystems/values"
+	"path/filepath"
 )
 
 // args are a command's words: flags anywhere (--name value, --name=value,
@@ -78,7 +81,7 @@ func (a args) text(stdin io.Reader) (string, error) {
 }
 
 func readText(path string) (string, error) {
-	b, err := os.ReadFile(path)
+	b, err := documents.NewFiles().Read(path)
 	return string(b), err
 }
 
@@ -94,7 +97,7 @@ type noteOp struct {
 // changeNote applies op to the file at path and answers the id of a note
 // it added ("" for the other changes).
 func changeNote(path string, op noteOp) (string, error) {
-	src, err := readText(path)
+	source, err := readText(path)
 	if err != nil {
 		return "", err
 	}
@@ -102,71 +105,56 @@ func changeNote(path string, op noteOp) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var next string
-	var at int
-	switch {
-	case op.Resolve != "", op.Unresolve != "":
-		n, err := noteByID(src, op.Resolve+op.Unresolve)
-		if err != nil {
-			return "", err
-		}
-		if err := mayChange(caller, n); err != nil {
-			return "", err
-		}
-		next, err = mdtext.SetResolved(src, mdtext.Elements(src)[n.Element], op.Resolve != "")
-		if err != nil {
-			return "", err
-		}
-	case op.Delete != "":
-		n, err := noteByID(src, op.Delete)
-		if err != nil {
-			return "", err
-		}
-		if err := mayChange(caller, n); err != nil {
-			return "", err
-		}
-		next = deleteNote(src, n)
-	case op.Edit != "":
-		n, err := noteByID(src, op.Edit)
-		if err != nil {
-			return "", err
-		}
-		if err := mayChange(caller, n); err != nil {
-			return "", err
-		}
-		if next, err = editNote(src, n, op.Text); err != nil {
-			return "", err
-		}
-	case op.Reply != "":
-		n, err := noteByID(src, op.Reply)
-		if err != nil {
-			return "", err
-		}
-		if next, at, err = mdtext.ReplyNote(src, n.Element, caller, today(), op.Text); err != nil {
-			return "", err
-		}
-	case op.Item != "":
-		item, err := mdtext.FindItem(src, op.Item)
-		if err != nil {
-			return "", err
-		}
-		if next, at, err = mdtext.AddNote(src, item, caller, today(), op.Text); err != nil {
-			return "", err
-		}
-	default:
-		return "", errors.New("a note change needs item, reply, edit, resolve, unresolve or delete")
-	}
-	if err := mdtext.WriteFile(path, next); err != nil {
+	change, err := noteChange(op, caller)
+	if err != nil {
 		return "", err
 	}
-	if at > 0 {
-		for _, n := range mdtext.Notes(next) {
-			if e := mdtext.Elements(next)[n.Element]; e.Start == at {
-				return n.ID, nil
+	if change.Operation != "add" && change.Operation != "reply" {
+		note, err := noteByID(source, change.ID)
+		if err != nil {
+			return "", err
+		}
+		if err = mayChange(caller, note); err != nil {
+			return "", err
+		}
+	}
+	result, err := annotations.Apply(formats.Parse(source), change)
+	if err != nil {
+		return "", err
+	}
+	if err = mdtext.WriteFile(path, result.Source()); err != nil {
+		return "", err
+	}
+	if result.Offset() > 0 {
+		parsed := annotations.Inspect(formats.Parse(result.Source()))
+		elements := parsed.Elements()
+		for _, note := range parsed.Notes() {
+			if elements[note.Element()].Start() == result.Offset() {
+				return note.ID(), nil
 			}
 		}
 	}
 	return "", nil
+}
+func noteChange(op noteOp, author string) (values.Annotation, error) {
+	change := values.Annotation{Author: author, Date: today(), Text: op.Text, Item: op.Item}
+	switch {
+	case op.Resolve != "":
+		change.Operation, change.ID = "resolve", op.Resolve
+	case op.Unresolve != "":
+		change.Operation, change.ID = "unresolve", op.Unresolve
+	case op.Delete != "":
+		change.Operation, change.ID = "delete", op.Delete
+	case op.Edit != "":
+		change.Operation, change.ID = "edit", op.Edit
+	case op.Reply != "":
+		change.Operation, change.ID = "reply", op.Reply
+	case op.Item != "":
+		change.Operation = "add"
+	default:
+		return change, errors.New("a note change needs item, reply, edit, resolve, unresolve or delete")
+	}
+	return change, nil
 }
 
 // cmdNote adds, replies to, edits, resolves, reopens or deletes a note.
@@ -282,34 +270,23 @@ func cmdCheck(in []string, check bool) error {
 
 // checkItem checks or unchecks the first checklist item holding match.
 func checkItem(path, match string, check bool) error {
-	src, err := readText(path)
+	source, err := readText(path)
 	if err != nil {
 		return err
 	}
-	item, err := mdtext.FindItem(src, match)
-	if err != nil {
-		return err
-	}
-	e := mdtext.Elements(src)[item]
-	if e.Kind != mdtext.KindTask || e.Box < 0 {
-		return fmt.Errorf("%q is not a checklist item", mdtext.ItemText(src, e))
-	}
-	want := byte(' ')
+	checklist := annotations.NewChecklist(formats.Parse(source))
+	change := checklist.Uncheck
 	if check {
-		want = 'x'
+		change = checklist.Check
 	}
-	if (src[e.Box] != ' ') == check {
+	next, err := change(match)
+	if err != nil {
+		return err
+	}
+	if next == source {
 		return nil
 	}
-	return mdtext.WriteFile(path, src[:e.Box]+string(want)+src[e.Box+1:])
-}
-
-// mtm is the mtm command ($O_MD_MTM overrides it, for tests).
-func mtm() string {
-	if t := os.Getenv("O_MD_MTM"); t != "" {
-		return t
-	}
-	return "mtm"
+	return mdtext.WriteFile(path, next)
 }
 
 // agent is one agent pane as mtm agent scan reports it.
@@ -325,53 +302,24 @@ type agent struct {
 
 // agents lists the agent panes of every session (mtm agent scan).
 func agents() ([]agent, error) {
-	out, err := exec.Command(mtm(), "agent", "scan", "--all_sessions", "--json").Output()
+	rows, err := delivery.Agents()
 	if err != nil {
-		return nil, fmt.Errorf("mtm agent scan: %w", err)
+		return nil, err
 	}
-	var doc struct {
-		Agents []agent `json:"agents"`
+	data, err := json.Marshal(rows)
+	if err != nil {
+		return nil, err
 	}
-	if err := json.Unmarshal(out, &doc); err != nil {
-		return nil, fmt.Errorf("mtm agent scan: %w", err)
-	}
-	return doc.Agents, nil
-}
-
-// deliver queues prompt for the agent in pane with mtm agent enqueue: typed
-// when the agent is at rest, never over a prompt it waits on. With now, a
-// pane that is not at rest refuses instead of queueing.
-func deliver(pane, prompt string, now bool) error {
-	session, window := "", pane
-	list, err := agents()
-	if err != nil && now {
-		return err
-	}
-	for _, a := range list {
-		if a.ID == pane || a.Name == pane {
-			session, window = a.Session, a.ID
-			if now && !a.Ready {
-				return fmt.Errorf("pane %s is not at rest (%s); not sent (without --now it is queued)", pane, a.State)
-			}
-		}
-	}
-	argv := []string{"agent", "enqueue", "--window", window}
-	if session != "" {
-		argv = append(argv, "--session", session)
-	}
-	argv = append(argv, "--text", prompt)
-	cmd := exec.Command(mtm(), argv...)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("mtm agent enqueue: %v: %s", err, strings.TrimSpace(stderr.String()))
-	}
-	return nil
+	var agents []agent
+	err = json.Unmarshal(data, &agents)
+	return agents, err
 }
 
 // cmdSend sends the open, unsent notes to an agent pane as one prompt and
 // marks them sent; --dry-run prints the prompt and changes nothing.
-func cmdSend(in []string, stdout io.Writer) error {
+func cmdSend(in []string, stdout io.Writer) error { return cmdSendAt(in, stdout, dataDir("")) }
+
+func cmdSendAt(in []string, stdout io.Writer, directory string) error {
 	a, err := parseArgs(in, "now", "dry-run")
 	if err != nil {
 		return err
@@ -392,54 +340,53 @@ func cmdSend(in []string, stdout io.Writer) error {
 	if pane == "" {
 		return errors.New("o-md send needs --pane ID (or --dry-run)")
 	}
-	_, err = sendNotes(path, pane, a.has("now"), a)
+	_, err = sendNotesAt(path, pane, a.has("now"), a, directory)
 	return err
 }
 
 // sendPrompt is the prompt of the open, unsent notes the args select
 // (--item) and their ids.
 func sendPrompt(path string, a args) (string, []string, error) {
+	_, prompt, ids, err := prepareNotes(path, a)
+	return prompt, ids, err
+}
+
+func prepareNotes(path string, a args) (string, string, []string, error) {
 	src, err := readText(path)
 	if err != nil {
-		return "", nil, err
+		return "", "", nil, err
 	}
 	notes, err := selectNotes(src, a)
 	if err != nil {
-		return "", nil, err
+		return "", "", nil, err
 	}
 	notes = openNotes(notes, true)
 	if len(notes) == 0 {
-		return "", nil, errors.New("no open, unsent notes to send")
+		return "", "", nil, errors.New("no open, unsent notes to send")
 	}
 	from, _, err := identity(a.flags["author"])
 	if err != nil {
-		return "", nil, err
+		return "", "", nil, err
 	}
 	ids := make([]string, len(notes))
 	for i, n := range notes {
 		ids[i] = n.ID
 	}
-	return compose(path, src, from, notes), ids, nil
+	return src, compose(path, src, from, notes), ids, nil
 }
 
-// sendNotes sends the open, unsent notes to pane through mtm and
-// marks them sent; it answers how many it sent.
 func sendNotes(path, pane string, now bool, a args) (int, error) {
-	prompt, ids, err := sendPrompt(path, a)
+	return sendNotesAt(path, pane, now, a, dataDir(""))
+}
+func sendNotesAt(path, pane string, now bool, a args, directory string) (int, error) {
+	source, prompt, ids, err := prepareNotes(path, a)
 	if err != nil {
 		return 0, err
 	}
-	if err := deliver(pane, prompt, now); err != nil {
-		return 0, err
-	}
-	// The file as it is now, so an edit made meanwhile is kept.
-	src, err := readText(path)
+	snapshot, err := annotations.NewSnapshot(formats.Parse(source), ids)
 	if err != nil {
 		return 0, err
 	}
-	next, err := markSent(src, ids)
-	if err != nil {
-		return 0, err
-	}
-	return len(ids), mdtext.WriteFile(path, next)
+	sender := delivery.New(documents.NewFiles(), delivery.NewTransport(), filepath.Join(directory, "delivery-receipts.json"))
+	return sender.Send(delivery.Plan{Path: path, NoteIDs: ids, Prompt: prompt, Pane: pane, Now: now, Reconcile: func(source string) (string, error) { return snapshot.Mark(formats.Parse(source)) }})
 }

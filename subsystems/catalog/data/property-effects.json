@@ -1,0 +1,10 @@
+{
+  "path": {
+    "operation": "move",
+    "source": "path"
+  },
+  "modified": {
+    "operation": "timestamp",
+    "target": "path"
+  }
+}

@@ -1,43 +1,19 @@
 package main
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
+	"ofam.dev/o-md/subsystems/documents"
+	"ofam.dev/o-md/subsystems/values"
 	"path/filepath"
-	"slices"
 	"strings"
-	"sync"
-	"syscall"
 )
 
-// documentState keeps document identities and relations as metadata
-// (documents.json under the data directory), never as edits to the
-// Markdown. Transactions reload under an advisory lock. The file format is
-// unchanged from o-md v0.2 (ochazuke v1), so existing data keeps working.
-type documentState struct {
-	dir     func() string
-	mu      sync.Mutex
-	replace func(string, string) error
-}
+type documentState struct{ dir func() string }
 
-type documentRecords struct {
-	Docs      map[string]documentRecord `json:"docs"`
-	changed   bool
-	rollback  func() error
-	Relations []Relation `json:"relations"`
-}
+func (s *documentState) backend() *documents.Documents { return documents.New(s.dir()) }
 
-type documentRecord struct {
-	Path    string `json:"path"`
-	Trashed bool   `json:"trashed,omitempty"`
-}
-
-// Relation is one stored relation row, in ochazuke v1's wire shape so
-// documents.json round-trips unchanged.
 type Relation struct {
 	Kind       string         `json:"kind"`
 	From       string         `json:"from,omitempty"`
@@ -55,247 +31,139 @@ func (x Relation) ID() string {
 	return strings.Join([]string{x.Kind, x.From, x.To, x.FormerFrom, x.FormerTo}, "\x00")
 }
 
-func (s *documentState) transaction(write bool, fn func(*documentRecords) error) (err error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	dir := s.dir()
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	lock, err := os.OpenFile(filepath.Join(dir, "documents.lock"), os.O_CREATE|os.O_RDWR, 0o600)
-	if err != nil {
-		return err
-	}
-	defer lock.Close()
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
-		return err
-	}
-	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
-	state := documentRecords{}
-	defer func() {
-		if err != nil && state.rollback != nil {
-			err = errors.Join(err, state.rollback())
-		}
-	}()
-	path := filepath.Join(dir, "documents.json")
-	b, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	if len(b) > 0 {
-		if err := json.Unmarshal(b, &state); err != nil {
+func (s *documentState) identify(rows []docRow) error {
+	for i := range rows {
+		r, err := s.backend().Apply(values.Change{Operation: "adopt", Ref: rows[i].Path})
+		if err != nil {
 			return err
 		}
-	}
-	if state.Docs == nil {
-		state.Docs = map[string]documentRecord{}
-	}
-	if err := fn(&state); err != nil {
-		return err
-	}
-	if !write || !state.changed {
-		return nil
-	}
-	b, err = json.MarshalIndent(state, "", "  ")
-	if err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, ".documents-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(b); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if s.replace != nil {
-		return s.replace(tmp.Name(), path)
-	}
-	return os.Rename(tmp.Name(), path)
-}
-
-func (s *documentState) identify(rows []docRow) error {
-	if len(rows) == 0 {
-		return nil
-	}
-	return s.transaction(true, func(state *documentRecords) error { return state.identify(rows) })
-}
-
-func (state *documentRecords) identify(rows []docRow) error {
-	byPath := make(map[string]string, len(state.Docs))
-	for id, doc := range state.Docs {
-		if !doc.Trashed {
-			byPath[doc.Path] = id
-		}
-	}
-	for i := range rows {
-		id := byPath[rows[i].Path]
-		if id == "" {
-			var buf [16]byte
-			if _, err := rand.Read(buf[:]); err != nil {
-				return err
-			}
-			id = "md-" + hex.EncodeToString(buf[:])
-			state.Docs[id] = documentRecord{Path: rows[i].Path}
-			state.changed = true
-			byPath[rows[i].Path] = id
-		}
-		rows[i].ID = id
+		rows[i].ID = r.ID()
 	}
 	return nil
 }
-
-func (s *documentState) path(id string) (string, error) {
-	var path string
-	err := s.transaction(false, func(state *documentRecords) error {
-		doc, ok := state.Docs[id]
-		if ok && doc.Trashed {
-			return fmt.Errorf("document %s is in the system trash", id)
+func (s *documentState) observe(rows []docRow) error {
+	for i := range rows {
+		r, err := s.backend().Open(rows[i].Path)
+		if err != nil {
+			return err
 		}
-		path = doc.Path
-		return nil
-	})
+		rows[i] = rowFromRecord(rows[i], r)
+	}
+	return nil
+}
+func (s *documentState) path(ref string) (string, error) {
+	r, err := s.backend().Open(ref)
 	if err != nil {
 		return "", err
 	}
-	if path != "" {
-		return path, nil
+	if r.Value("trashed") == true {
+		return "", fmt.Errorf("document %s is in the system trash", ref)
 	}
-	if len(id) == 35 && id[:3] == "md-" {
-		return "", fmt.Errorf("unknown document %s", id)
+	p, _ := r.Value("path").(string)
+	if p == ref && strings.HasPrefix(ref, "md-") {
+		return "", fmt.Errorf("unknown document %s", ref)
 	}
-	return expand(id)
+	return expand(p)
 }
-
 func (s *documentState) move(from, to string) error {
-	return s.transaction(true, func(state *documentRecords) error {
-		for _, doc := range state.Docs {
-			if doc.Path == to && !doc.Trashed {
-				return fmt.Errorf("%s already belongs to another document", to)
-			}
+	if err := moveDocument(from, to); err != nil {
+		if documents.Published(err) {
+			return errors.Join(err, moveDocument(to, from))
 		}
-		if err := moveDocument(from, to); err != nil {
-			return err
-		}
-		state.rollback = func() error { return moveDocument(to, from) }
-		for id, doc := range state.Docs {
-			if doc.Path == from && !doc.Trashed {
-				doc.Path = to
-				state.Docs[id] = doc
-				state.changed = true
-			}
-		}
-		if !state.changed {
-			return state.identify([]docRow{{Path: to}})
-		}
-		return nil
-	})
+		return err
+	}
+	_, err := s.backend().Apply(values.Change{Operation: "move", Ref: from, Destination: to, Rollback: func() error { return moveDocument(to, from) }})
+	return err
 }
-
-// Relations lists the stored relations match keeps, by position.
+func relationMap(r Relation) map[string]any {
+	b, _ := json.Marshal(r)
+	var p map[string]any
+	_ = json.Unmarshal(b, &p)
+	return p
+}
 func (s *documentState) Relations(match func(Relation) bool) ([]Relation, error) {
+	list, err := documents.NewRelations(s.dir()).List()
+	if err != nil {
+		return nil, err
+	}
 	out := []Relation{}
-	err := s.transaction(false, func(state *documentRecords) error {
-		for _, x := range state.Relations {
-			if match == nil || match(x) {
-				out = append(out, x)
-			}
+	for _, p := range list {
+		b, _ := json.Marshal(p)
+		var r Relation
+		if err := json.Unmarshal(b, &r); err != nil {
+			return nil, err
 		}
-		return nil
-	})
-	slices.SortStableFunc(out, func(a, b Relation) int { return a.Position - b.Position })
-	return out, err
-}
-
-// Put stores x, replacing the relation with the same ID.
-func (s *documentState) Put(x Relation) error {
-	return s.transaction(true, func(state *documentRecords) error {
-		i := slices.IndexFunc(state.Relations, func(old Relation) bool { return old.ID() == x.ID() })
-		if i < 0 {
-			state.Relations = append(state.Relations, x)
-		} else {
-			state.Relations[i] = x
+		if match == nil || match(r) {
+			out = append(out, r)
 		}
-		state.changed = true
-		return nil
-	})
+	}
+	return out, nil
 }
-
-// Remove deletes the relation with x's ID.
-func (s *documentState) Remove(x Relation) error {
-	return s.transaction(true, func(state *documentRecords) error {
-		state.Relations = slices.DeleteFunc(state.Relations, func(old Relation) bool { return old.ID() == x.ID() })
-		state.changed = true
-		return nil
-	})
+func (s *documentState) Put(r Relation) error {
+	return documents.NewRelations(s.dir()).Put(relationMap(r))
 }
-
+func (s *documentState) Remove(r Relation) error {
+	return documents.NewRelations(s.dir()).Remove(r.ID())
+}
 func (s *documentState) markTrashed(path string) error {
-	return s.transaction(true, func(state *documentRecords) error {
-		for id, doc := range state.Docs {
-			if doc.Path == path && !doc.Trashed {
-				doc.Trashed = true
-				state.Docs[id] = doc
-				state.changed = true
-			}
-		}
-		return nil
-	})
+	_, err := s.backend().Apply(values.Change{Operation: "trash", Ref: path})
+	return err
 }
 
-// trashedDoc is one document o-md moved to the system trash.
 type trashedDoc struct {
 	ID   string `json:"id"`
 	Path string `json:"path"`
 }
 
 func (s *documentState) trashed() ([]trashedDoc, error) {
+	page, err := s.backend().Query(values.Query{}, nil)
+	if err != nil {
+		return nil, err
+	}
 	out := []trashedDoc{}
-	err := s.transaction(false, func(state *documentRecords) error {
-		for id, doc := range state.Docs {
-			if doc.Trashed {
-				out = append(out, trashedDoc{ID: id, Path: doc.Path})
-			}
+	for _, r := range page.Records() {
+		if r.Value("trashed") == true {
+			p, _ := r.Value("path").(string)
+			out = append(out, trashedDoc{r.ID(), p})
 		}
-		return nil
-	})
-	slices.SortFunc(out, func(a, b trashedDoc) int { return strings.Compare(a.Path, b.Path) })
-	return out, err
+	}
+	return out, nil
 }
-
-// restore brings trashed document id back to its path: from the file
-// found (a file in the system trash, moved back) or else written with
-// text. It never overwrites a file.
 func (s *documentState) restore(id, text string, found func(string) string) (string, error) {
-	var path string
-	err := s.transaction(true, func(state *documentRecords) error {
-		doc, ok := state.Docs[id]
-		if !ok || !doc.Trashed {
-			return fmt.Errorf("document %s is not in the system trash", id)
-		}
-		path = doc.Path
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			return err
-		}
-		if src := found(path); src != "" {
-			if err := moveDocument(src, path); err != nil {
-				return err
-			}
-			state.rollback = func() error { return moveDocument(path, src) }
-		} else {
-			if err := writeNewDocument(path, text); err != nil {
-				return err
-			}
-			state.rollback = func() error { return os.Remove(path) }
-		}
-		doc.Trashed = false
-		state.Docs[id] = doc
-		state.changed = true
-		return nil
-	})
-	return path, err
+	r, err := s.backend().Open(id)
+	if err != nil {
+		return "", err
+	}
+	if r.Value("trashed") != true {
+		return "", fmt.Errorf("document %s is not in the system trash", id)
+	}
+	path, _ := r.Value("path").(string)
+	files := documents.NewFiles()
+	if err = files.Mkdir(filepath.Dir(path), 0755); err != nil {
+		return "", err
+	}
+	var rollback func() error
+	if src := found(path); src != "" {
+		err = files.Move(src, path)
+		rollback = func() error { return files.Move(path, src) }
+	} else {
+		err = files.New(path, []byte(text))
+		rollback = func() error { return files.Remove(path) }
+	}
+	if err != nil {
+		return "", err
+	}
+	_, err = s.backend().Apply(values.Change{Operation: "restore", Ref: id})
+	if err != nil && !documents.Published(err) {
+		return "", errors.Join(err, rollback())
+	}
+	return path, nil
+}
+func (s *Store) Relations(match func(Relation) bool) ([]Relation, error) {
+	return s.state.Relations(match)
+}
+func (s *Store) PutRelation(r Relation) error    { return s.state.Put(r) }
+func (s *Store) RemoveRelation(r Relation) error { return s.state.Remove(r) }
+func (s *Store) EditRelation(oldID string, next Relation) error {
+	return documents.NewRelations(s.dataDir()).Edit(oldID, relationMap(next))
 }

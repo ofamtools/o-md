@@ -1,0 +1,38 @@
+[
+  {
+    "name": "kind",
+    "type": "string"
+  },
+  {
+    "name": "from",
+    "type": "ref"
+  },
+  {
+    "name": "to",
+    "type": "ref"
+  },
+  {
+    "name": "text",
+    "type": "string"
+  },
+  {
+    "name": "data",
+    "type": "object"
+  },
+  {
+    "name": "position",
+    "type": "int"
+  },
+  {
+    "name": "archived",
+    "type": "bool"
+  },
+  {
+    "name": "formerFrom",
+    "type": "ref"
+  },
+  {
+    "name": "formerTo",
+    "type": "ref"
+  }
+]

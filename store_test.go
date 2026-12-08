@@ -203,7 +203,11 @@ func TestCatalogAndQueryWireProtocol(t *testing.T) {
 	if qr.Items[0].Fields["title"] != "Design Doc" || qr.Items[0].Fields["open_tasks"] != 1 {
 		t.Fatalf("unexpected record fields: %+v", qr.Items[0].Fields)
 	}
-	if !qr.Items[0].ReadOnly["title"] {
-		t.Fatalf("expected readOnly fields on external record")
+	wire, err := json.Marshal(qr.Items[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(wire), `"readOnly"`) {
+		t.Fatalf("properties must be editable: %s", wire)
 	}
 }

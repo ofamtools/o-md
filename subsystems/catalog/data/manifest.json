@@ -1,0 +1,500 @@
+{
+  "name": "o-md",
+  "version": "dev",
+  "schemas": [
+    {
+      "kind": "md.document",
+      "title": "Document",
+      "plural": "Documents",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "description": "The first heading, else the file name"
+        },
+        {
+          "name": "path",
+          "type": "path",
+          "description": "The document file"
+        },
+        {
+          "name": "root",
+          "type": "path",
+          "description": "The docs root or project directory it lies under"
+        },
+        {
+          "name": "folder",
+          "type": "string",
+          "description": "Its directory under the root (. at the top)"
+        },
+        {
+          "name": "modified",
+          "type": "string",
+          "description": "When the file last changed (RFC 3339)"
+        },
+        {
+          "name": "archived",
+          "type": "bool",
+          "description": "Whether it lies under ROOT/.archive"
+        },
+        {
+          "name": "open_tasks",
+          "type": "int",
+          "description": "Unchecked checklist items"
+        },
+        {
+          "name": "open_notes",
+          "type": "int",
+          "description": "Unresolved notes"
+        },
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "type": "string"
+        },
+        {
+          "name": "createdAt",
+          "type": "string"
+        },
+        {
+          "name": "updatedAt",
+          "type": "string"
+        },
+        {
+          "name": "starStatus",
+          "type": "string",
+          "enum": [
+            "unstarred",
+            "starred"
+          ]
+        },
+        {
+          "name": "pinStatus",
+          "type": "string",
+          "enum": [
+            "unpinned",
+            "pinned"
+          ]
+        },
+        {
+          "name": "markStatus",
+          "type": "string",
+          "enum": [
+            "unmarked",
+            "marked"
+          ]
+        },
+        {
+          "name": "archiveStatus",
+          "type": "string",
+          "enum": [
+            "active",
+            "archived"
+          ]
+        },
+        {
+          "name": "snoozedUntil",
+          "type": "string"
+        },
+        {
+          "name": "relations",
+          "type": "object"
+        }
+      ],
+      "defaultColumns": [
+        "title",
+        "path",
+        "root",
+        "folder",
+        "modified",
+        "archived",
+        "open_tasks",
+        "open_notes",
+        "id",
+        "kind",
+        "createdAt",
+        "updatedAt",
+        "starStatus",
+        "pinStatus",
+        "markStatus",
+        "archiveStatus",
+        "snoozedUntil",
+        "relations"
+      ],
+      "summaryField": "title",
+      "uniqueFields": [
+        "path"
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "id": "md.document.list",
+      "description": "List the Markdown files under the docs roots and project directories",
+      "params": [
+        {
+          "name": "root",
+          "type": "path",
+          "description": "Another root to walk"
+        },
+        {
+          "name": "archived",
+          "type": "bool",
+          "description": "Only archived documents"
+        }
+      ],
+      "tags": [
+        "md"
+      ],
+      "meta": {
+        "cli": "o-md list --format json"
+      }
+    },
+    {
+      "id": "md.document.show",
+      "description": "Print the document's Markdown",
+      "params": [
+        {
+          "name": "id",
+          "type": "ref",
+          "required": true,
+          "refKinds": [
+            "md.document"
+          ],
+          "description": "The document's stable id or its path"
+        }
+      ],
+      "tags": [
+        "md"
+      ],
+      "meta": {
+        "cli": "o-md show"
+      }
+    },
+    {
+      "id": "md.document.create",
+      "description": "Create NAME.md in a docs root, never over a file",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "description": "The file name (.md is added)"
+        },
+        {
+          "name": "root",
+          "type": "path",
+          "description": "The directory (default: the first docs root)"
+        }
+      ],
+      "tags": [
+        "md"
+      ],
+      "meta": {
+        "cli": "o-md new"
+      }
+    },
+    {
+      "id": "md.document.rename",
+      "description": "Rename (a name) or move (a path) the file; never overwrites",
+      "params": [
+        {
+          "name": "id",
+          "type": "ref",
+          "required": true,
+          "refKinds": [
+            "md.document"
+          ],
+          "description": "The document's stable id or its path"
+        },
+        {
+          "name": "to",
+          "type": "string",
+          "required": true,
+          "description": "New name or path"
+        }
+      ],
+      "tags": [
+        "md"
+      ],
+      "meta": {
+        "cli": "o-md rename"
+      }
+    },
+    {
+      "id": "md.document.archive",
+      "description": "Move the document under ROOT/.archive",
+      "params": [
+        {
+          "name": "id",
+          "type": "ref",
+          "required": true,
+          "refKinds": [
+            "md.document"
+          ],
+          "description": "The document's stable id or its path"
+        }
+      ],
+      "tags": [
+        "md"
+      ],
+      "meta": {
+        "cli": "o-md archive"
+      }
+    },
+    {
+      "id": "md.document.restore",
+      "description": "Bring the document back from .archive or the system trash",
+      "params": [
+        {
+          "name": "id",
+          "type": "ref",
+          "required": true,
+          "refKinds": [
+            "md.document"
+          ],
+          "description": "The document's stable id or its path"
+        }
+      ],
+      "tags": [
+        "md"
+      ],
+      "meta": {
+        "cli": "o-md restore"
+      }
+    },
+    {
+      "id": "md.document.trash",
+      "description": "Move the document to the system trash",
+      "params": [
+        {
+          "name": "id",
+          "type": "ref",
+          "required": true,
+          "refKinds": [
+            "md.document"
+          ],
+          "description": "The document's stable id or its path"
+        }
+      ],
+      "tags": [
+        "md"
+      ],
+      "meta": {
+        "cli": "o-md trash"
+      }
+    },
+    {
+      "id": "md.document.notes",
+      "description": "The document's notes as JSON Lines (or --format prompt)",
+      "params": [
+        {
+          "name": "id",
+          "type": "ref",
+          "required": true,
+          "refKinds": [
+            "md.document"
+          ],
+          "description": "The document's stable id or its path"
+        }
+      ],
+      "tags": [
+        "md"
+      ],
+      "meta": {
+        "cli": "o-md notes"
+      }
+    },
+    {
+      "id": "md.document.check",
+      "description": "Check the first checklist item holding ITEM",
+      "params": [
+        {
+          "name": "id",
+          "type": "ref",
+          "required": true,
+          "refKinds": [
+            "md.document"
+          ],
+          "description": "The document's stable id or its path"
+        },
+        {
+          "name": "item",
+          "type": "string",
+          "required": true,
+          "description": "Text of the item"
+        }
+      ],
+      "tags": [
+        "md"
+      ],
+      "meta": {
+        "cli": "o-md check"
+      }
+    },
+    {
+      "id": "md.document.uncheck",
+      "description": "Uncheck the first checklist item holding ITEM",
+      "params": [
+        {
+          "name": "id",
+          "type": "ref",
+          "required": true,
+          "refKinds": [
+            "md.document"
+          ],
+          "description": "The document's stable id or its path"
+        },
+        {
+          "name": "item",
+          "type": "string",
+          "required": true,
+          "description": "Text of the item"
+        }
+      ],
+      "tags": [
+        "md"
+      ],
+      "meta": {
+        "cli": "o-md uncheck"
+      }
+    },
+    {
+      "id": "md.document.render",
+      "description": "Render the document as a standalone HTML page (printed, or written to OUT)",
+      "params": [
+        {
+          "name": "id",
+          "type": "ref",
+          "required": true,
+          "refKinds": [
+            "md.document"
+          ],
+          "description": "The document's stable id or its path"
+        },
+        {
+          "name": "out",
+          "type": "path",
+          "description": "The HTML file to write (default: print the page)"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "description": "The page title (default: the first heading)"
+        }
+      ],
+      "tags": [
+        "md"
+      ],
+      "meta": {
+        "cli": "o-md render"
+      }
+    },
+    {
+      "id": "md.document.open",
+      "description": "Render the document and open it in the web viewer",
+      "params": [
+        {
+          "name": "id",
+          "type": "ref",
+          "required": true,
+          "refKinds": [
+            "md.document"
+          ],
+          "description": "The document's stable id or its path"
+        },
+        {
+          "name": "no-render",
+          "type": "bool",
+          "description": "Open the named file as it is (an already rendered page)"
+        },
+        {
+          "name": "static",
+          "type": "bool",
+          "description": "Always render a static page; do not reuse the mtm daemon's live page"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "description": "The page title (default: the first heading)"
+        }
+      ],
+      "tags": [
+        "md"
+      ],
+      "meta": {
+        "cli": "o-md open"
+      }
+    },
+    {
+      "id": "md.document.properties",
+      "description": "Read and edit every document property",
+      "meta": {
+        "cli": "o-md property"
+      },
+      "params": [
+        {
+          "name": "id",
+          "type": "ref",
+          "required": true,
+          "refKinds": [
+            "md.document"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "md.document.relations",
+      "description": "List document relations",
+      "meta": {
+        "cli": "o-md relations"
+      },
+      "params": [
+        {
+          "name": "id",
+          "type": "ref",
+          "required": true,
+          "refKinds": [
+            "md.document"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "md.document.relate",
+      "description": "Put a document relation",
+      "meta": {
+        "cli": "o-md relate"
+      },
+      "params": [
+        {
+          "name": "id",
+          "type": "ref",
+          "required": true,
+          "refKinds": [
+            "md.document"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "md.document.unrelate",
+      "description": "Remove a document relation",
+      "meta": {
+        "cli": "o-md unrelate"
+      },
+      "params": [
+        {
+          "name": "id",
+          "type": "ref",
+          "required": true,
+          "refKinds": [
+            "md.document"
+          ]
+        }
+      ]
+    }
+  ]
+}

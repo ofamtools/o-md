@@ -1,17 +1,16 @@
 package main
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"io"
+	"ofam.dev/o-md/subsystems/delivery"
+	"ofam.dev/o-md/subsystems/documents"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
-	"time"
 )
 
 // The web viewer is two verbs that compose: render writes a document as a
@@ -24,9 +23,6 @@ import (
 // useDaemonSetting (default true) lets open reuse the mtm daemon's page;
 // $O_MD_STATIC and --static turn it off for one environment or one run.
 const useDaemonSetting = "web.useDaemon"
-
-// daemonTimeout bounds the daemon lookup, so open is never slow without one.
-const daemonTimeout = 500 * time.Millisecond
 
 // webDoc reads the document word names: "-" is standard input, anything
 // else an id or a path.
@@ -161,21 +157,7 @@ func (c *cli) live(word, title string) (string, error) {
 // mtmDaemonWebURL asks mtm for the running daemon's URL of the file at
 // absPath (`mtm web url`, which asks the daemon's socket). No mtm, no
 // daemon, a slow answer or anything that is not a URL is "none".
-func mtmDaemonWebURL(absPath string) (string, bool) {
-	ctx, cancel := context.WithTimeout(context.Background(), daemonTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, mtm(), "web", "url", absPath)
-	cmd.WaitDelay = daemonTimeout
-	out, err := cmd.Output()
-	if err != nil {
-		return "", false
-	}
-	url := strings.TrimSpace(string(out))
-	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
-		return "", false
-	}
-	return url, true
-}
+func mtmDaemonWebURL(absPath string) (string, bool) { return delivery.WebURL(absPath) }
 
 // existing is the file word names, which must be there; it has its own
 // title.
@@ -184,19 +166,13 @@ func (c *cli) existing(word, _ string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	_, err = os.Stat(path)
+	_, err = documents.NewFiles().Read(path)
 	return path, err
 }
 
 // browseRun is the process boundary: it starts the viewer and does not
 // wait for it. Tests replace it and never start a real browser.
-var browseRun = func(name string, args ...string) error {
-	cmd := exec.Command(name, args...)
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("web viewer: %w", err)
-	}
-	return cmd.Process.Release()
-}
+var browseRun = delivery.Start
 
 func systemBrowse(target string) error {
 	argv, err := browserCommand(runtime.GOOS, os.Getenv, target)

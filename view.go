@@ -9,9 +9,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"ofam.dev/o-md/subsystems/rendering"
+	"ofam.dev/o-md/subsystems/workspace"
 	"ofam.dev/ochazuke/core"
 	"ofam.dev/ochazuke/ui"
-	"ofam.dev/ochazuke/widgets/form"
 	"ofam.dev/ochazuke/widgets/pathpicker"
 	"ofam.dev/ochazuke/widgets/picker"
 	"ofam.dev/ochazuke/widgets/table"
@@ -84,19 +85,11 @@ func (env *Env) view(s core.State) ui.ViewNode {
 	reader := a.Reader
 	reader.PageSize = g.readerRows
 	readerNode := reader.View(nodeReader)
+	if env.Trail != "off" && a.Pair.Location() != "" {
+		readerNode.SetTrail([]ui.Crumb{{Label: "Documents", Command: "focus.list"}, {Label: a.Pair.Location(), Command: "property.open"}})
+	}
 
-	axis := "horizontal"
-	if !g.side {
-		axis = "vertical"
-	}
-	body := ui.ViewNode{
-		ID:       "body",
-		Kind:     ui.KindSplit,
-		Ratio:    a.Ratio,
-		Gap:      1,
-		Props:    map[string]any{"axis": axis},
-		Children: []ui.ViewNode{listNode, readerNode},
-	}
+	body := workspace.Project(catalogEntry[ui.ViewNode](env.Catalog, "layout"), []ui.ViewNode{listNode, readerNode}, a.Ratio, g.side)
 
 	children := []ui.ViewNode{a.titleLine(w), body}
 	if a.Typing {
@@ -157,6 +150,9 @@ func (a *App) infoLine(s core.State, list *table.Model, w int) ui.ViewNode {
 		pos += fmt.Sprintf(" (%d of %d)", len(list.Filtered()), len(a.Docs))
 	}
 	parts = append(parts, pos)
+	if !a.Coverage.Complete() {
+		parts = append(parts, fmt.Sprintf("partial coverage: %d visited, %d failed", a.Coverage.Visited(), a.Coverage.Failed()))
+	}
 
 	if row, ok := a.focusedDoc(); ok {
 		parts = append(parts, clip(tilde(row.Path), 48))
@@ -192,99 +188,89 @@ func (env *Env) statusLine(a *App, w int) ui.ViewNode {
 	if a.Status != "" {
 		return textNode(clip(" "+flatLine(a.Status), w), a.Tone)
 	}
-	hint := " ? help · : commands · / filter · s sort · g b group · g n root · enter/tab read · t toc · ]/[ headings · a new · r rename · e edit · q quit"
+	hint := " ? help · : commands · / filter · s sort · g b group · g n root · enter/tab read · t toc · alt+j/k headings · a new · r rename · e edit · q quit"
 	if a.Focus == nodeReader {
-		hint = " READER · j/k scroll · ]/[ headings · t toc · n/N links · enter open link · y yank code · e edit · esc/tab list · ? help"
+		hint = " READER · j/k scroll · alt+j/k headings · t toc · n/N links · enter open link · y yank code · e edit · esc/tab list · ? help"
 	}
 	return textNode(clip(hint, w), "muted")
 }
 
-func formWindow(m *form.Model, h, errLines int) *form.Model {
-	if h <= 0 {
-		h = 32
-	}
-	n := len(m.Specs)
-	size := max(h-2-1-2-errLines, 1)
-	if n <= size {
-		return m
-	}
-	start := min(max(m.ActiveIdx-size/2, 0), n-size)
-	w := *m
-	w.Specs = m.Specs[start : start+size]
-	w.ActiveIdx = m.ActiveIdx - start
-	w.Title = fmt.Sprintf("%s · fields %d-%d of %d", m.Title, start+1, start+size, n)
-	return &w
+type overlayDefinition struct {
+	Presenter string      `json:"presenter"`
+	Hint      string      `json:"hint"`
+	Node      ui.ViewNode `json:"node"`
 }
 
 func (env *Env) modalView(s core.State, f core.Frame) ui.ViewNode {
-	switch f.ID {
-	case modalPalette:
-		m, _ := f.Data.(*picker.Model)
-		if m == nil {
-			break
-		}
-		return ui.ViewNode{ID: "palette.overlay", Kind: ui.KindOverlay, Scope: "palette", Title: "Command palette · " + string(m.MatchMode),
-			Props:    map[string]any{"widthPct": 70, "heightPct": 70},
-			Children: []ui.ViewNode{m.View(modalPalette), textNode("enter runs · esc closes · tab/alt+m match mode · ↑↓ move", "muted")}}
-	case modalChoose:
-		ch, ok := f.Data.(choice)
-		if !ok || ch.M == nil {
-			break
-		}
-		return ui.ViewNode{ID: "choose.overlay", Kind: ui.KindOverlay, Scope: "choose", Title: ch.M.Title + " · " + string(ch.M.MatchMode),
-			Props:    map[string]any{"widthPct": 70, "heightPct": 70},
-			Children: []ui.ViewNode{ch.M.View(modalChoose), textNode("enter chooses · esc closes · tab/alt+m match mode · ↑↓ move", "muted")}}
-	case modalFiles:
-		m, _ := f.Data.(*pathpicker.Model)
-		if m == nil {
-			break
-		}
-		return ui.ViewNode{ID: "files.overlay", Kind: ui.KindOverlay, Scope: "files", Title: "Open a Markdown file · " + string(m.MatchMode),
-			Props:    map[string]any{"widthPct": 90, "heightPct": 80},
-			Children: []ui.ViewNode{m.View(modalFiles), textNode("enter opens · ← parent · backspace edits filter (parent when empty) · tab preview · ctrl+t dotfiles · esc closes", "muted")}}
-	case modalHelp:
-		off, _ := f.Data.(int)
-		lines := env.helpLines()
-		off = min(max(off, 0), len(lines))
-		return ui.ViewNode{ID: modalHelp, Kind: ui.KindOverlay, Scope: "help", Focusable: true, Title: "Help · active key bindings",
-			Props:    map[string]any{"widthPct": 80, "heightPct": 85},
-			Children: []ui.ViewNode{textNode(strings.Join(lines[off:], "\n"), "text")}}
-	case modalForm:
-		df, ok := f.Data.(docFormData)
-		if !ok || df.M == nil {
-			break
-		}
-		var errs []ui.ViewNode
-		for _, sp := range df.M.Specs {
-			if e := df.M.Errors[sp.Name]; e != "" {
-				errs = append(errs, textNode(sp.Name+": "+e, "error"))
-			}
-		}
-		win := formWindow(df.M, s.Height, len(errs))
-		kids := append([]ui.ViewNode{win.View(modalForm)}, errs...)
-		kids = append(kids, textNode("type to edit · backspace · ctrl+u clears · tab/↑↓ field · enter applies · esc cancels", "muted"))
-		return ui.ViewNode{ID: "form.overlay", Kind: ui.KindOverlay, Scope: "form", Title: win.Title, Props: map[string]any{"widthPct": 70}, Children: kids}
+	definition := catalogEntry[map[string]overlayDefinition](env.Catalog, "overlays")[f.ID]
+	presenters := map[string]func(core.State, core.Frame) []ui.ViewNode{"picker": env.pickerNodes, "pathpicker": env.pathNodes, "form": env.formNodes, "help": env.helpNodes}
+	var children []ui.ViewNode
+	if project := presenters[definition.Presenter]; project != nil {
+		children = project(s, f)
 	}
-	return ui.ViewNode{ID: f.ID + ".overlay", Kind: ui.KindOverlay, Children: []ui.ViewNode{textNode(f.ID, "muted")}}
+	if definition.Hint != "" {
+		children = append(children, textNode(definition.Hint, "muted"))
+	}
+	return rendering.NewModal(definition.Node, children).View()
+}
+func (env *Env) pickerNodes(s core.State, f core.Frame) []ui.ViewNode {
+	var model *picker.Model
+	switch value := f.Data.(type) {
+	case *picker.Model:
+		model = value
+	case choice:
+		model = value.M
+	}
+	if model == nil {
+		return nil
+	}
+	copy := *model
+	return []ui.ViewNode{copy.View(f.ID)}
+}
+func (env *Env) pathNodes(s core.State, f core.Frame) []ui.ViewNode {
+	model, ok := f.Data.(*pathpicker.Model)
+	if !ok || model == nil {
+		return nil
+	}
+	copy := *model
+	return []ui.ViewNode{copy.View(f.ID)}
+}
+func (env *Env) helpNodes(s core.State, f core.Frame) []ui.ViewNode {
+	offset, _ := f.Data.(int)
+	lines := env.helpLines()
+	offset = min(max(offset, 0), len(lines))
+	return []ui.ViewNode{textNode(strings.Join(lines[offset:], "\n"), "text")}
+}
+func (env *Env) formNodes(s core.State, f core.Frame) []ui.ViewNode {
+	data, ok := f.Data.(docFormData)
+	if !ok || data.M == nil {
+		return nil
+	}
+	copy := data.clone()
+	copy.M.PageSize = max(s.Height*80/100-5, 1)
+	if env.PropertyLayout == "compact" {
+		copy.M.GroupBy = "prefix"
+	}
+	nodes := []ui.ViewNode{copy.M.View(f.ID)}
+	for _, property := range copy.M.Specs {
+		if err := copy.M.Errors[property.Name]; err != "" {
+			nodes = append(nodes, textNode(property.Name+": "+err, "error"))
+		}
+	}
+	return nodes
 }
 
 // --- live help ------------------------------------------------------------------
 
 type keyHelp struct{ Keys, Command, Desc string }
 
-var helpSections = []struct {
-	mode, title string
-	chain       []core.ContextFrame
-}{
-	{"normal", "Document list", []core.ContextFrame{{Scope: "list"}, {Scope: "app"}}},
-	{"normal", "Markdown reader (tab / enter)", []core.ContextFrame{{Scope: "markdown"}, {Scope: "app"}}},
-	{"input", "Filter input (/)", []core.ContextFrame{{Scope: "list"}, {Scope: "app"}}},
-	{"palette", "Command palette (:)", []core.ContextFrame{{Scope: "palette"}, {Scope: "app"}}},
-	{"choose", "Root / restore picker (g n, g u)", []core.ContextFrame{{Scope: "choose"}, {Scope: "app"}}},
-	{"files", "File picker (ctrl+o)", []core.ContextFrame{{Scope: "pathpicker.file"}, {Scope: "files"}, {Scope: "app"}}},
-	{"form", "Document form (a, r, m)", []core.ContextFrame{{Scope: "form"}, {Scope: "app"}}},
-	{"help", "Help", []core.ContextFrame{{Scope: "help"}, {Scope: "app"}}},
+type helpSection struct {
+	Mode  string              `json:"mode"`
+	Title string              `json:"title"`
+	Chain []core.ContextFrame `json:"chain"`
 }
+
+var helpSections = catalogValue[[]helpSection]("help")
 
 var classSamples = map[string]string{core.ClassDigit0: "0", core.ClassDigit: "5", core.ClassAlpha: "x", core.ClassPrintable: "x", core.ClassPaste: core.PasteKey, core.ClassAny: "x"}
 
@@ -345,10 +331,10 @@ func (env *Env) activeBindings(mode string, chain []core.ContextFrame) []keyHelp
 func keysByCommand(env *Env) map[string][]string {
 	out := map[string][]string{}
 	for _, sec := range helpSections {
-		if sec.mode != "normal" {
+		if sec.Mode != "normal" {
 			continue
 		}
-		for _, k := range env.activeBindings("normal", sec.chain) {
+		for _, k := range env.activeBindings("normal", sec.Chain) {
 			if !slices.Contains(out[k.Command], k.Keys) {
 				out[k.Command] = append(out[k.Command], k.Keys)
 			}
@@ -360,14 +346,14 @@ func keysByCommand(env *Env) map[string][]string {
 func (env *Env) helpLines() []string {
 	var lines []string
 	for _, sec := range helpSections {
-		bs := env.activeBindings(sec.mode, sec.chain)
+		bs := env.activeBindings(sec.Mode, sec.Chain)
 		if len(bs) == 0 {
 			continue
 		}
 		if len(lines) > 0 {
 			lines = append(lines, "")
 		}
-		lines = append(lines, sec.title)
+		lines = append(lines, sec.Title)
 		for _, k := range bs {
 			lines = append(lines, fmt.Sprintf("  %-12s %s  (%s)", k.Keys, k.Desc, k.Command))
 		}
