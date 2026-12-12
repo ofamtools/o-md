@@ -215,12 +215,14 @@ func (env *Env) propertyPicker(s core.State, a *App, f docFormData, result form.
 		field, options, index = r.Field, r.Choices, r.ItemIndex
 	}
 	if r := result.PickRef; r != nil {
+		env.ensureRoots(a)
 		field = r.Field
 		for _, row := range a.Docs {
 			options = append(options, row.ID)
 		}
 	}
 	if r := result.PickPath; r != nil {
+		env.ensureRoots(a)
 		field = r.Field
 		for _, row := range a.Docs {
 			options = append(options, row.Path)
@@ -266,5 +268,9 @@ func (env *Env) applySettings(a *App, values map[string]any) {
 	a.Ratio, a.Match = env.Ratio, env.Match
 	env.St.Roots = settings.Strings(rootsSetting, env.St.Roots)
 	env.St.HideArchived = settings.Bool("docs.hide-archived", env.St.HideArchived)
+	env.LazyScan = settings.Bool("docs.lazy-scan", env.LazyScan)
+	if !env.LazyScan {
+		a.RootsDeferred = false
+	}
 	env.reload(a, a.ReaderPath)
 }

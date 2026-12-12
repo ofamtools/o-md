@@ -319,6 +319,10 @@
     "description": "The web viewer was started"
   },
   {
+    "id": "index.hydrate",
+    "description": "Hydrate document titles and counts in the background"
+  },
+  {
     "id": "markdown.toc.toggle",
     "description": "Show or hide the table of contents",
     "tags": [

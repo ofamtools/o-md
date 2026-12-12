@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"ofam.dev/o-md/subsystems/rendering"
+	"ofam.dev/o-md/subsystems/values"
 	"ofam.dev/ochazuke/core"
 	"ofam.dev/ochazuke/widgets/form"
 	"ofam.dev/ochazuke/widgets/pathpicker"
@@ -22,8 +23,78 @@ import (
 
 func listColumns() []table.Column { return catalogValue[[]table.Column]("columns") }
 
-// reload walks the roots again (plus the files opened by path) and keeps
-// the cursor on focusPath when given, else on the focused document.
+func buildTableRow(r docRow, props map[string]any, fields []core.ParamSpec) table.Row {
+	mod := shortTime(r.Modified)
+	if r.Archived {
+		mod = "▣ " + mod
+	}
+	cells := rendering.Cells(fields, props)
+	cells[cellTitle] = r.Title
+	cells[cellFolder] = r.Folder
+	cells[cellModified] = mod
+	cells[cellTasks] = blankZero(r.OpenTasks)
+	cells[cellNotes] = blankZero(r.OpenNotes)
+	cells[cellRoot] = tilde(r.Root)
+	cells[cellPath] = tilde(r.Path)
+	return table.Row{ID: r.ID, Ref: &core.Ref{Kind: docKind, ID: r.ID}, Cells: cells}
+}
+
+// loadSingleFile opens one explicit target file directly into the reader and
+// list with a single file read and zero base-directory scanning.
+func (env *Env) loadSingleFile(a *App, path string) bool {
+	src, err := env.St.readDoc(path)
+	if err != nil {
+		return false
+	}
+	if _, err := env.St.recordContent(path, src); err != nil {
+		return false
+	}
+	row, _, err := env.St.statRow(env.St.rootOf(path), path)
+	if err != nil {
+		return false
+	}
+	stored, err := env.St.state.backend().Open(path)
+	if err != nil {
+		return false
+	}
+	props := rowProperties(row)
+	storedProps := stored.Properties()
+	for k, v := range storedProps {
+		if v != nil {
+			props[k] = v
+		}
+	}
+	rec := values.NewRecord(stored.Kind(), stored.ID(), props)
+	row = rowFromRecord(row, rec)
+
+	allRels, relErr := env.St.Relations(nil)
+	if relErr != nil {
+		a.warn(relErr.Error())
+	}
+	relIdx := newRelationIndex(allRels)
+	fields := docFields()
+	propValues := defaultsForPropertiesWith(props, propertyDefaults(), propertyDefaultSources())
+	propValues["id"] = row.ID
+	propValues["relations"] = relIdx.matching(row.ID, row.Path)
+
+	a.Coverage = values.NewCoverage(1, 0, 1, true)
+	a.Extra = []string{path}
+	a.Docs = []docRow{row}
+	a.Hydrated = map[string]bool{path: true}
+	a.StoredProps = map[string]map[string]any{row.ID: storedProps, row.Path: storedProps}
+	a.base = []table.Row{buildTableRow(row, propValues, fields)}
+	a.List.Columns = propertyColumns(a.base)
+	a.reproject()
+	a.focusRow(row.ID)
+	a.setReader(row, src)
+	a.Pair.Reveal(row.Path)
+	a.Pair.FocusSurface(nodeReader)
+	return true
+}
+
+// reload walks the roots again (or only Extra when base-dir scanning is
+// deferred) and keeps the cursor on focusPath when given, else on the focused
+// document.
 func (env *Env) reload(a *App, focusPath string) {
 	keep := focusPath
 	if keep == "" {
@@ -31,48 +102,94 @@ func (env *Env) reload(a *App, focusPath string) {
 			keep = row.Path
 		}
 	}
-	page, err := env.St.page("", false, a.ShowArchived || !env.St.HideArchived, nil)
-	a.Coverage = page.Coverage()
-	rows := make([]docRow, 0, page.ItemCount())
-	for _, record := range page.Records() {
-		rows = append(rows, rowFromRecord(docRow{}, record))
+	fields := docFields()
+	defaults := propertyDefaults()
+	sources := propertyDefaultSources()
+	allRels, relErr := env.St.Relations(nil)
+	if relErr != nil {
+		a.warn(relErr.Error())
 	}
-	if err != nil {
-		a.fail("listing: " + err.Error())
+	relIdx := newRelationIndex(allRels)
+	overrides := env.St.storedOverrides()
+
+	var rows []docRow
+	var baseRows []table.Row
+	hydrated := map[string]bool{}
+
+	if !a.RootsDeferred {
+		page, h, err := env.St.pageIndexed("", false, a.ShowArchived || !env.St.HideArchived, nil)
+		a.Coverage = page.Coverage()
+		hydrated = h
+		if err != nil {
+			a.fail("listing: " + err.Error())
+		}
+		records := page.Records()
+		rows = make([]docRow, 0, len(records)+len(a.Extra))
+		baseRows = make([]table.Row, 0, len(records)+len(a.Extra))
+		for _, rec := range records {
+			r := rowFromRecord(docRow{}, rec)
+			rows = append(rows, r)
+			props := defaultsForPropertiesWith(rec.Properties(), defaults, sources)
+			props["id"] = r.ID
+			props["relations"] = relIdx.matching(r.ID, r.Path)
+			baseRows = append(baseRows, buildTableRow(r, props, fields))
+		}
 	}
+
 	extra := a.Extra[:0:0]
 	for _, p := range a.Extra {
 		if !exists(p) || slices.ContainsFunc(rows, func(r docRow) bool { return r.Path == p }) {
 			continue
 		}
-		if row, err := env.St.Row(p); err == nil {
-			rows = append(rows, row)
-			extra = append(extra, p)
+		var row docRow
+		var isHydrated bool
+		var err error
+		if a.RootsDeferred || !env.LazyScan {
+			row, err = env.St.Row(p)
+			isHydrated = err == nil
+		} else {
+			row, isHydrated, err = env.St.statRow(env.St.rootOf(p), p)
+			if err == nil {
+				if rec, oerr := env.St.state.backend().Open(p); oerr == nil {
+					row = rowFromRecord(row, rec)
+				}
+			}
 		}
+		if err != nil {
+			continue
+		}
+		if isHydrated {
+			hydrated[p] = true
+		}
+		props := rowProperties(row)
+		if stored := overrides[row.ID]; stored != nil {
+			for k, v := range stored {
+				if v != nil {
+					props[k] = v
+				}
+			}
+		} else if stored := overrides[row.Path]; stored != nil {
+			for k, v := range stored {
+				if v != nil {
+					props[k] = v
+				}
+			}
+		}
+		props = defaultsForPropertiesWith(props, defaults, sources)
+		props["id"] = row.ID
+		props["relations"] = relIdx.matching(row.ID, row.Path)
+		rows = append(rows, row)
+		baseRows = append(baseRows, buildTableRow(row, props, fields))
+		extra = append(extra, p)
+	}
+	if a.RootsDeferred {
+		a.Coverage = values.NewCoverage(len(rows), 0, len(rows), true)
 	}
 	a.Extra = extra
 	a.Docs = rows
-	a.base = make([]table.Row, len(rows))
-	for i, r := range rows {
-		mod := shortTime(r.Modified)
-		if r.Archived {
-			mod = "▣ " + mod
-		}
-		values, propertyErr := env.St.Properties(r.ID)
-		if propertyErr != nil {
-			a.warn(propertyErr.Error())
-		}
-		values = defaultsForProperties(values)
-		cells := rendering.Cells(docFields(), values)
-		cells[cellTitle] = r.Title
-		cells[cellFolder] = r.Folder
-		cells[cellModified] = mod
-		cells[cellTasks] = blankZero(r.OpenTasks)
-		cells[cellNotes] = blankZero(r.OpenNotes)
-		cells[cellRoot] = tilde(r.Root)
-		cells[cellPath] = tilde(r.Path)
-		a.base[i] = table.Row{ID: r.ID, Ref: &core.Ref{Kind: docKind, ID: r.ID}, Cells: cells}
-	}
+	a.base = baseRows
+	a.Hydrated = hydrated
+	a.StoredProps = overrides
 	if a.NS != "" && !slices.ContainsFunc(rows, func(r docRow) bool { return tilde(r.Root) == a.NS }) {
 		a.NS = ""
 	}
@@ -83,6 +200,11 @@ func (env *Env) reload(a *App, focusPath string) {
 	}
 	if a.ReaderPath != "" && !exists(a.ReaderPath) {
 		a.ReaderPath = "" // moved or trashed: the reader follows the cursor again
+	}
+	if !env.LazyScan {
+		env.hydrateAll(a)
+	} else {
+		env.hydrateVisible(a)
 	}
 }
 
@@ -360,6 +482,7 @@ func (env *Env) restorePick(s core.State, a *App, c core.Command) (core.State, [
 }
 
 func (env *Env) namespacePick(s core.State, a *App, c core.Command) (core.State, []core.Effect) {
+	effects := env.ensureRoots(a)
 	counts := map[string]int{}
 	var roots []string
 	for _, r := range a.base {
@@ -376,7 +499,7 @@ func (env *Env) namespacePick(s core.State, a *App, c core.Command) (core.State,
 	}
 	m := picker.New("Show the documents under", items)
 	m.Scope, m.MatchMode = "choose", picker.MatchMode(a.Match)
-	return openModal(s, modalChoose, "choose", choice{Kind: "namespace", M: m}), nil
+	return openModal(s, modalChoose, "choose", choice{Kind: "namespace", M: m}), effects
 }
 
 // pickCmd drives a picker modal (the palette or a choice).

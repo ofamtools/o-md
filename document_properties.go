@@ -9,10 +9,47 @@ func rowProperties(row docRow) map[string]any {
 	return map[string]any{"id": row.ID, "kind": docKind, "title": row.Title, "path": row.Path, "root": row.Root, "folder": row.Folder, "modified": row.Modified, "archived": row.Archived, "open_tasks": row.OpenTasks, "open_notes": row.OpenNotes, "createdAt": row.Modified, "updatedAt": row.Modified}
 }
 func rowFromRecord(row docRow, r values.Record) docRow {
-	b, _ := json.Marshal(r.Properties())
-	_ = json.Unmarshal(b, &row)
+	p := r.Properties()
 	row.ID = r.ID()
+	row.Title = propString(p, "title", row.Title)
+	row.Path = propString(p, "path", row.Path)
+	row.Root = propString(p, "root", row.Root)
+	row.Folder = propString(p, "folder", row.Folder)
+	row.Modified = propString(p, "modified", row.Modified)
+	row.Archived = propBool(p, "archived", row.Archived)
+	row.OpenTasks = propInt(p, "open_tasks", row.OpenTasks)
+	row.OpenNotes = propInt(p, "open_notes", row.OpenNotes)
 	return row
+}
+
+func propString(p map[string]any, key, fallback string) string {
+	if v, ok := p[key].(string); ok {
+		return v
+	}
+	return fallback
+}
+
+func propBool(p map[string]any, key string, fallback bool) bool {
+	if v, ok := p[key].(bool); ok {
+		return v
+	}
+	return fallback
+}
+
+func propInt(p map[string]any, key string, fallback int) int {
+	switch v := p[key].(type) {
+	case int:
+		return v
+	case int64:
+		return int(v)
+	case float64:
+		return int(v)
+	case json.Number:
+		if n, err := v.Int64(); err == nil {
+			return int(n)
+		}
+	}
+	return fallback
 }
 func (s *Store) Properties(ref string) (map[string]any, error) {
 	path, err := s.Resolve(ref)

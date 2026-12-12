@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 )
 
 type Observer func(root, path string) (values.Record, error)
@@ -175,18 +176,13 @@ func (e *engine) query(q values.Query, page *values.Pagination) (values.DataPage
 	return c.Page(page), nil
 }
 func observeFile(root, path string) (values.Record, error) {
-	b, err := NewFiles().Read(path)
+	info, err := NewFiles().Stat(path)
 	if err != nil {
 		return values.Record{}, err
 	}
 	title := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-	for _, line := range strings.Split(string(b), "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "#") {
-			title = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(line), "#"))
-			break
-		}
-	}
-	return values.NewRecord("md.document", path, map[string]any{"path": path, "root": root, "title": title}), nil
+	modified := info.ModTime().UTC().Format(time.RFC3339Nano)
+	return values.NewRecord("md.document", path, map[string]any{"path": path, "root": root, "title": title, "modified": modified}), nil
 }
 
 func (c *Collection) present(path string) bool {

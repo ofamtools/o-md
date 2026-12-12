@@ -88,29 +88,66 @@ func queryDocs(st *Store, text string, archived bool) (queryResult, error) {
 	return queryDocsPage(st, text, archived, nil)
 }
 func queryDocsPage(st *Store, text string, archived bool, page *values.Pagination) (queryResult, error) {
-	collected, err := st.Page("", archived, nil)
+	collected, hydrated, err := st.pageIndexed("", archived, archived || !st.HideArchived, nil)
 	if err != nil {
 		return queryResult{}, err
 	}
+	allRels, err := st.Relations(nil)
+	if err != nil {
+		return queryResult{}, err
+	}
+	relIdx := newRelationIndex(allRels)
+	overrides := st.storedOverrides()
+	defaults := propertyDefaults()
+	sources := propertyDefaultSources()
 	q := strings.ToLower(strings.TrimSpace(text))
+	hydrateProps := func(id, path string, p map[string]any) {
+		if path == "" || hydrated[path] {
+			return
+		}
+		sum, _, err := st.hydrateSummary(path)
+		if err != nil {
+			return
+		}
+		hydrated[path] = true
+		stored := overrides[id]
+		if stored == nil {
+			stored = overrides[path]
+		}
+		applySummaryToProps(p, sum, stored)
+	}
 	var records []values.Record
 	for _, r := range collected.Records() {
-		p, err := st.Properties(r.ID())
-		if err != nil {
-			return queryResult{}, err
+		p := defaultsForPropertiesWith(r.Properties(), defaults, sources)
+		p["id"] = r.ID()
+		path, _ := p["path"].(string)
+		p["relations"] = relIdx.matching(r.ID(), path)
+		if q != "" {
+			if !strings.Contains(strings.ToLower(fmt.Sprint(p)), q) {
+				if !hydrated[path] {
+					hydrateProps(r.ID(), path, p)
+				}
+				if !strings.Contains(strings.ToLower(fmt.Sprint(p)), q) {
+					continue
+				}
+			}
+			hydrateProps(r.ID(), path, p)
 		}
-		if q != "" && !strings.Contains(strings.ToLower(fmt.Sprint(p)), q) {
-			continue
-		}
-		records = append(records, values.NewRecord(r.Kind(), r.ID(), defaultsForProperties(p)))
+		records = append(records, values.NewRecord(r.Kind(), r.ID(), p))
 	}
 	window := values.NewDataPage(records, page, collected.Coverage(), collected.Diagnostics())
+	hydrateWindow := q != "" || page != nil || len(window.Records()) <= 64
 	result := queryResult{Items: []recordDoc{}, Total: window.TotalItems(), Coverage: window.Coverage(), Diagnostics: window.Diagnostics(), Capacity: window.Capacity(), HasNext: window.HasNext(), HasPrev: window.HasPrev()}
-	for _, record := range window.Records() {
-		p := record.Properties()
+	for _, rec := range window.Records() {
+		p := rec.Properties()
+		if hydrateWindow {
+			path, _ := p["path"].(string)
+			hydrateProps(rec.ID(), path, p)
+		}
 		created, _ := time.Parse(time.RFC3339Nano, fmt.Sprint(p["createdAt"]))
 		updated, _ := time.Parse(time.RFC3339Nano, fmt.Sprint(p["updatedAt"]))
-		result.Items = append(result.Items, recordDoc{Kind: record.Kind(), ID: record.ID(), Fields: p, ArchiveStatus: fmt.Sprint(p["archiveStatus"]), StarStatus: fmt.Sprint(p["starStatus"]), CreatedAt: created, UpdatedAt: updated})
+		result.Items = append(result.Items, recordDoc{Kind: rec.Kind(), ID: rec.ID(), Fields: p, ArchiveStatus: fmt.Sprint(p["archiveStatus"]), StarStatus: fmt.Sprint(p["starStatus"]), CreatedAt: created, UpdatedAt: updated})
 	}
+	st.saveCache()
 	return result, nil
 }

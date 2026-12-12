@@ -88,6 +88,10 @@ type App struct {
 	Register     string
 	Confirm      string
 	prevConfirm  string
+
+	RootsDeferred bool
+	Hydrated      map[string]bool
+	StoredProps   map[string]map[string]any
 }
 
 func (a App) clone() App {
@@ -122,23 +126,25 @@ func (a *App) fail(msg string) { a.Status, a.Tone = msg, "error" }
 
 // Env is the immutable session configuration shared by handlers and the view.
 type Env struct {
-	Catalog        *catalog.Catalog
-	Trail          string
-	PropertyLayout string
-	St             *Store
-	Km             *core.Keymap
-	Bindings       []core.Binding
-	Specs          []core.CommandSpec
-	Theme          ui.Theme
-	Copy           func(string) error // nil: yanks stay in the register only
-	FS             pathpicker.FS
-	Cwd            string
-	Getenv         func(string) string
-	Self           string // this program, run for verbs that leave the TUI (doc.web)
-	Match          table.MatchMode
-	Ratio          float64
-	StackW         int
-	Notes          []string
+	Catalog           *catalog.Catalog
+	Trail             string
+	PropertyLayout    string
+	St                *Store
+	Km                *core.Keymap
+	Bindings          []core.Binding
+	Specs             []core.CommandSpec
+	Theme             ui.Theme
+	Copy              func(string) error // nil: yanks stay in the register only
+	FS                pathpicker.FS
+	Cwd               string
+	Getenv            func(string) string
+	Self              string // this program, run for verbs that leave the TUI (doc.web)
+	Match             table.MatchMode
+	Ratio             float64
+	StackW            int
+	LazyScan          bool
+	BackgroundHydrate bool
+	Notes             []string
 }
 
 // Config is what main (or a test) supplies to build an Env.
@@ -190,6 +196,7 @@ func newEnv(st *Store, cfg Config) *Env {
 	}
 	env.Ratio = min(max(set.Float("listRatio", 0.45), 0.2), 0.8)
 	env.StackW = set.Int("stackWidth", 100)
+	env.LazyScan = set.Bool("docs.lazy-scan", true)
 	env.Specs = catalogEntry[[]core.CommandSpec](env.Catalog, "commands")
 	modes := catalogEntry[[]core.Mode](env.Catalog, "modes")
 	env.Trail = set.String("trail.placement", "header")
@@ -251,6 +258,8 @@ func (env *Env) wrap(f fn) core.Handler {
 		env.size(&a, s)
 		s, effects := f(s, &a, c)
 		a.prevConfirm = ""
+		env.size(&a, s)
+		env.hydrateVisible(&a)
 		env.syncReader(&a)
 		env.size(&a, s)
 		return core.Next(withApp(s, a), effects...)
@@ -279,14 +288,25 @@ func (env *Env) syncReader(a *App) {
 	if a.Pair.Location() == a.ReaderPath {
 		return
 	}
-	a.loadReader(row)
+	env.loadReader(a, row)
 }
 
-func (a *App) loadReader(row docRow) {
-	src, err := readText(row.Path)
+func (env *Env) loadReader(a *App, row docRow) {
+	src, err := env.St.readDoc(row.Path)
 	if err != nil {
 		src = "**Cannot read** `" + row.Path + "`: " + err.Error()
+	} else if sum, rerr := env.St.recordContent(row.Path, src); rerr == nil {
+		if !a.Hydrated[row.Path] {
+			applyHydratedSummaries(a, map[string]docSummary{row.Path: sum})
+			if updated, ok := a.focusedDoc(); ok && updated.Path == row.Path {
+				row = updated
+			}
+		}
 	}
+	a.setReader(row, src)
+}
+
+func (a *App) setReader(row docRow, src string) {
 	ps := a.Reader.PageSize
 	toc := a.Reader.ShowTOC
 	a.Reader = *markdown.New(row.Title, src)
@@ -295,14 +315,15 @@ func (a *App) loadReader(row docRow) {
 }
 
 // reloadReader reads the reader's document again, keeping its position.
-func (a *App) reloadReader() {
+func (env *Env) reloadReader(a *App) {
 	if a.ReaderPath == "" {
 		return
 	}
-	src, err := readText(a.ReaderPath)
+	src, err := env.St.readDoc(a.ReaderPath)
 	if err != nil {
 		return
 	}
+	_, _ = env.St.recordContent(a.ReaderPath, src)
 	a.Reader.SetSource(src)
 }
 
@@ -376,8 +397,12 @@ func newEngine(env *Env) *core.Engine {
 	})
 
 	h("filter.open", func(s core.State, a *App, c core.Command) (core.State, []core.Effect) {
+		effects := env.ensureRoots(a)
+		if len(effects) == 0 && env.BackgroundHydrate {
+			effects = env.scheduleHydrate(a)
+		}
 		a.Typing, a.Focus = true, nodeList
-		return setMode(s, "input"), nil
+		return setMode(s, "input"), effects
 	})
 	h("filter.mode.cycle", func(s core.State, a *App, c core.Command) (core.State, []core.Effect) {
 		m := table.Model{MatchMode: a.Match}
@@ -426,6 +451,7 @@ func newEngine(env *Env) *core.Engine {
 	})
 
 	h("sort.cycle", func(s core.State, a *App, c core.Command) (core.State, []core.Effect) {
+		effects := env.ensureRoots(a)
 		i := (slices.Index(sortKeys, a.List.SortField) + 1) % len(sortKeys)
 		a.List.SortField = sortKeys[i]
 		a.List.SortDir = table.SortAsc
@@ -434,9 +460,13 @@ func newEngine(env *Env) *core.Engine {
 		}
 		a.reproject()
 		a.info(sortLabel(a))
-		return s, nil
+		if len(effects) == 0 && env.BackgroundHydrate && (a.List.SortField == cellTitle || a.List.SortField == cellTasks || a.List.SortField == cellNotes) {
+			effects = env.scheduleHydrate(a)
+		}
+		return s, effects
 	})
 	h("sort.reverse", func(s core.State, a *App, c core.Command) (core.State, []core.Effect) {
+		effects := env.ensureRoots(a)
 		if a.List.SortField == "" {
 			a.List.SortField, a.List.SortDir = cellModified, table.SortAsc // oldest first
 		} else if a.List.SortDir == table.SortAsc {
@@ -446,9 +476,13 @@ func newEngine(env *Env) *core.Engine {
 		}
 		a.reproject()
 		a.info(sortLabel(a))
-		return s, nil
+		if len(effects) == 0 && env.BackgroundHydrate && (a.List.SortField == cellTitle || a.List.SortField == cellTasks || a.List.SortField == cellNotes) {
+			effects = env.scheduleHydrate(a)
+		}
+		return s, effects
 	})
 	h("group.cycle", func(s core.State, a *App, c core.Command) (core.State, []core.Effect) {
+		effects := env.ensureRoots(a)
 		keep, onRow := a.focusedID()
 		a.List.GroupField = groupKeys[(slices.Index(groupKeys, a.List.GroupField)+1)%len(groupKeys)]
 		a.List.Collapsed = nil
@@ -461,7 +495,7 @@ func newEngine(env *Env) *core.Engine {
 			a.List.SelectedIdx = 0
 		}
 		a.List.Focused()
-		return s, nil
+		return s, effects
 	})
 	h("group.collapse", func(s core.State, a *App, c core.Command) (core.State, []core.Effect) {
 		if a.List.GroupField == "" {
@@ -474,26 +508,35 @@ func newEngine(env *Env) *core.Engine {
 	h("namespace.pick", env.namespacePick)
 	h("archived.toggle", func(s core.State, a *App, c core.Command) (core.State, []core.Effect) {
 		a.ShowArchived = !a.ShowArchived
+		a.RootsDeferred = false
 		env.reload(a, "")
 		if a.ShowArchived {
 			a.info("showing archived documents")
 		} else {
 			a.info("archived documents hidden")
 		}
+		if env.BackgroundHydrate {
+			return s, env.scheduleHydrate(a)
+		}
 		return s, nil
 	})
 	h("list.reload", func(s core.State, a *App, c core.Command) (core.State, []core.Effect) {
+		a.RootsDeferred = false
 		env.reload(a, "")
-		a.reloadReader()
+		env.reloadReader(a)
 		a.note(fmt.Sprintf("%d documents", len(a.Docs)))
+		if env.BackgroundHydrate {
+			return s, env.scheduleHydrate(a)
+		}
 		return s, nil
 	})
+	h("index.hydrate", env.applyHydrateBatch)
 	h("focus.toggle", func(s core.State, a *App, c core.Command) (core.State, []core.Effect) {
 		if a.Focus == nodeReader {
 			a.Focus = nodeList
-		} else {
-			a.Focus = nodeReader
+			return s, env.ensureRoots(a)
 		}
+		a.Focus = nodeReader
 		return s, nil
 	})
 	h("focus.reader", func(s core.State, a *App, c core.Command) (core.State, []core.Effect) {
@@ -506,7 +549,7 @@ func newEngine(env *Env) *core.Engine {
 	})
 	h("focus.list", func(s core.State, a *App, c core.Command) (core.State, []core.Effect) {
 		a.Focus = nodeList
-		return s, nil
+		return s, env.ensureRoots(a)
 	})
 	h("yank.code", func(s core.State, a *App, c core.Command) (core.State, []core.Effect) {
 		c.ID = markdown.CmdCodeYank
@@ -561,7 +604,7 @@ func newEngine(env *Env) *core.Engine {
 	})
 	h("editor.done", func(s core.State, a *App, c core.Command) (core.State, []core.Effect) {
 		env.reload(a, "")
-		a.reloadReader()
+		env.reloadReader(a)
 		if err, _ := c.Args["error"].(error); err != nil {
 			a.warn("editor: " + err.Error())
 		} else {
@@ -730,10 +773,15 @@ func newShell(env *Env, focus string) *otea.Shell {
 	a := App{Match: env.Match, Ratio: env.Ratio, Focus: nodeList, Pair: workspace.NewLocationPair("", nodeList)}
 	a.List = *table.New(listColumns(), nil)
 	a.List.MatchMode = env.Match
-	env.reload(&a, "")
-	if focus != "" {
-		env.openPath(&a, focus)
+	if focus != "" && env.LazyScan && exists(focus) && env.loadSingleFile(&a, focus) {
 		a.Focus = nodeReader
+		a.RootsDeferred = true
+	} else {
+		env.reload(&a, "")
+		if focus != "" {
+			env.openPath(&a, focus)
+			a.Focus = nodeReader
+		}
 	}
 	env.syncReader(&a)
 	if len(env.Notes) > 0 {

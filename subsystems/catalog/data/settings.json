@@ -1,6 +1,7 @@
 {
   "clipboard": true,
   "docs.hide-archived": true,
+  "docs.lazy-scan": true,
   "docs.roots": [
     "~/hub/o-plans",
     "~/claude/docs"

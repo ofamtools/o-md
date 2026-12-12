@@ -10,6 +10,11 @@
     "default": true
   },
   {
+    "name": "docs.lazy-scan",
+    "type": "bool",
+    "default": true
+  },
+  {
     "name": "docs.roots",
     "type": "string",
     "default": [

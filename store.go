@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"ofam.dev/o-md/internal/mdtext"
 	"ofam.dev/o-md/subsystems/documents"
 	"ofam.dev/o-md/subsystems/values"
 )
@@ -52,6 +51,9 @@ type Store struct {
 	HideArchived bool
 	// Data is the data directory ("" : dataDir("")).
 	Data string
+	// CacheDir is the optional directory for persistent content-summary cache
+	// files ("" keeps the cache in memory only so reads never touch disk).
+	CacheDir string
 	// Now is the clock (names of new documents and scratch buffers).
 	Now func() time.Time
 	// Trash moves a file to the system trash (tests replace it).
@@ -63,13 +65,47 @@ type Store struct {
 	// FromTrash finds a trashed file in the system trash ("" : not there).
 	FromTrash func(string) string
 
-	state *documentState
+	state    *documentState
+	cache    *indexCache
+	readFile func(string) (string, error)
 }
 
 func newStore() *Store {
-	s := &Store{HideArchived: true, Now: time.Now, Trash: systemTrash, Env: os.LookupEnv, FromTrash: inSystemTrash}
+	s := &Store{HideArchived: true, Now: time.Now, Trash: systemTrash, Env: os.LookupEnv, FromTrash: inSystemTrash, readFile: readText}
 	s.state = &documentState{dir: s.dataDir}
+	s.cache = newIndexCache(func() string { return s.CacheDir })
 	return s
+}
+
+func (s *Store) indexCache() *indexCache {
+	if s.cache == nil {
+		s.cache = newIndexCache(func() string { return s.CacheDir })
+	}
+	return s.cache
+}
+
+func (s *Store) readDoc(path string) (string, error) {
+	if s.readFile != nil {
+		return s.readFile(path)
+	}
+	return readText(path)
+}
+
+func (s *Store) saveCache() {
+	if s.cache != nil {
+		_ = s.cache.save()
+	}
+}
+
+func (s *Store) recordContent(path, src string) (docSummary, error) {
+	info, err := documents.NewFiles().Stat(path)
+	if err != nil {
+		return docSummary{}, err
+	}
+	stamp := fileStamp{ModTime: info.ModTime().UnixNano(), Size: info.Size()}
+	sum := summarizeMarkdown(path, src, stamp)
+	s.indexCache().put(path, sum)
+	return sum, nil
 }
 
 func (s *Store) getenv(name string) string {
@@ -182,44 +218,109 @@ func (s *Store) Page(extra string, archivedOnly bool, p *values.Pagination) (val
 	return s.page(extra, archivedOnly, archivedOnly || !s.HideArchived, p)
 }
 func (s *Store) page(extra string, archivedOnly, withArchived bool, p *values.Pagination) (values.DataPage, error) {
-	q := values.Query{Roots: s.roots(extra), Projects: s.projectDirs(), ArchivedOnly: archivedOnly, WithArchived: withArchived}
-	collection := documents.NewCollection(s.state.backend(), q, func(root, path string) (values.Record, error) {
-		row, err := s.rawRow(root, path)
-		return values.NewRecord(docKind, row.ID, rowProperties(row)), err
-	})
-	collection.Discover()
-	return collection.Page(p), nil
+	page, _, err := s.pageIndexed(extra, archivedOnly, withArchived, p)
+	return page, err
 }
 
-// rawRow is the row of the file at path under root, without an identity.
-func (s *Store) rawRow(root, path string) (docRow, error) {
-	src, err := readText(path)
+func (s *Store) pageIndexed(extra string, archivedOnly, withArchived bool, p *values.Pagination) (values.DataPage, map[string]bool, error) {
+	q := values.Query{Roots: s.roots(extra), Projects: s.projectDirs(), ArchivedOnly: archivedOnly, WithArchived: withArchived}
+	hydrated := map[string]bool{}
+	collection := documents.NewCollection(s.state.backend(), q, func(root, path string) (values.Record, error) {
+		row, ok, err := s.statRow(root, path)
+		if err != nil {
+			return values.Record{}, err
+		}
+		if ok {
+			hydrated[path] = true
+		}
+		return values.NewRecord(docKind, row.ID, rowProperties(row)), nil
+	})
+	collection.Discover()
+	return collection.Page(p), hydrated, nil
+}
+
+// statRow builds a document row from filesystem metadata and the (path,
+// modTime, size) summary cache without reading file contents on cache misses.
+func (s *Store) statRow(root, path string) (docRow, bool, error) {
+	info, err := documents.NewFiles().Stat(path)
 	if err != nil {
-		return docRow{}, err
+		return docRow{}, false, err
 	}
-	modified := ""
-	if info, err := documents.NewFiles().Stat(path); err == nil {
-		modified = info.ModTime().UTC().Format(time.RFC3339Nano)
-	}
-	row := docRow{ID: path, Title: docTitle(src, path), Path: path, Root: root, Modified: modified}
-	rel := path
+	stamp := fileStamp{ModTime: info.ModTime().UnixNano(), Size: info.Size()}
+	modified := info.ModTime().UTC().Format(time.RFC3339Nano)
+	row := docRow{ID: path, Title: filenameTitle(path), Path: path, Root: root, Modified: modified}
 	_, row.Archived = archiveRoot(path, root)
 	base := root
 	if row.Archived {
 		base = filepath.Join(root, ".archive")
 	}
 	if r, err := filepath.Rel(base, filepath.Dir(path)); err == nil && !strings.HasPrefix(r, "..") {
-		rel = r
+		row.Folder = r
 	} else {
-		rel = filepath.Dir(path)
+		row.Folder = filepath.Dir(path)
 	}
-	row.Folder = rel
-	for _, t := range mdtext.Tasks(src) {
-		if !t.Checked {
-			row.OpenTasks++
+	if sum, ok := s.indexCache().get(path, stamp); ok {
+		row.Title = sum.Title
+		row.OpenTasks = sum.OpenTasks
+		row.OpenNotes = sum.OpenNotes
+		return row, true, nil
+	}
+	return row, false, nil
+}
+
+// hydrateSummary returns the content summary for path from the cache when
+// (modTime, size) matches, otherwise reads the file once and caches it.
+func (s *Store) hydrateSummary(path string) (docSummary, bool, error) {
+	info, err := documents.NewFiles().Stat(path)
+	if err != nil {
+		return docSummary{}, false, err
+	}
+	stamp := fileStamp{ModTime: info.ModTime().UnixNano(), Size: info.Size()}
+	if sum, ok := s.indexCache().get(path, stamp); ok {
+		return sum, true, nil
+	}
+	src, err := s.readDoc(path)
+	if err != nil {
+		return docSummary{}, false, err
+	}
+	sum := summarizeMarkdown(path, src, stamp)
+	s.indexCache().put(path, sum)
+	return sum, false, nil
+}
+
+// storedOverrides reads persisted metadata records once so lazy hydration
+// never overwrites explicit property assignments saved in documents.json.
+func (s *Store) storedOverrides() map[string]map[string]any {
+	out := map[string]map[string]any{}
+	page, err := s.state.backend().Query(values.Query{}, nil)
+	if err != nil {
+		return out
+	}
+	for _, r := range page.Records() {
+		props := r.Properties()
+		out[r.ID()] = props
+		if p, ok := props["path"].(string); ok && p != "" {
+			out[p] = props
 		}
 	}
-	row.OpenNotes = len(openNotes(mdtext.Notes(src), false))
+	return out
+}
+
+// rawRow is the hydrated row of the file at path under root, without an identity.
+func (s *Store) rawRow(root, path string) (docRow, error) {
+	row, hydrated, err := s.statRow(root, path)
+	if err != nil {
+		return docRow{}, err
+	}
+	if !hydrated {
+		sum, _, err := s.hydrateSummary(path)
+		if err != nil {
+			return docRow{}, err
+		}
+		row.Title = sum.Title
+		row.OpenTasks = sum.OpenTasks
+		row.OpenNotes = sum.OpenNotes
+	}
 	return row, nil
 }
 
@@ -243,18 +344,6 @@ func (s *Store) Resolve(ref string) (string, error) {
 		return "", errors.New("name a document: an id or a path")
 	}
 	return s.state.path(ref)
-}
-
-// docTitle is the first heading's text, else the file name without .md.
-func docTitle(src, path string) string {
-	for _, line := range strings.Split(src, "\n") {
-		if t := strings.TrimSpace(line); strings.HasPrefix(t, "#") {
-			if h := strings.TrimSpace(strings.TrimLeft(t, "#")); h != "" {
-				return h
-			}
-		}
-	}
-	return strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 }
 
 // rootOf is the root a path lies under (its .archive included), else its

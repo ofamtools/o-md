@@ -18,6 +18,7 @@ import (
 	ochacli "ofam.dev/ochazuke/cli"
 	"ofam.dev/ochazuke/config"
 	"ofam.dev/ochazuke/core"
+	otea "ofam.dev/ochazuke/tea"
 	"ofam.dev/ochazuke/ui"
 	"ofam.dev/ochazuke/widgets/table"
 	"ofam.dev/oden"
@@ -51,6 +52,7 @@ func newOdenApp(argv []string, dataFlag string, stdin io.Reader, stdout, stderr 
 		_, set := loadConfig(configDir())
 		st := newStore()
 		st.Data = dataDir(dataFlag)
+		st.CacheDir = cacheDir()
 		st.Stdin = stdin
 		if roots := set.Strings(rootsSetting, nil); len(roots) > 0 {
 			st.Roots = roots
@@ -232,6 +234,7 @@ func interactive(argv []string, dataFlag string, stdin io.Reader, stdout, stderr
 
 	st := newStore()
 	st.Data = dataDir(dataFlag)
+	st.CacheDir = cacheDir()
 	st.Stdin = stdin
 	if roots := set.Strings(rootsSetting, nil); len(roots) > 0 {
 		st.Roots = roots
@@ -287,12 +290,32 @@ func interactive(argv []string, dataFlag string, stdin io.Reader, stdout, stderr
 	}
 
 	env := newEnv(st, cfg)
+	env.BackgroundHydrate = env.LazyScan
 	sh := newShell(env, focus)
-	if _, err := tea.NewProgram(sh).Run(); err != nil {
+	var model tea.Model = sh
+	if env.BackgroundHydrate {
+		if a := appOf(sh.State); !a.RootsDeferred && a.hasUnhydrated() {
+			model = startupShell{Shell: sh}
+		}
+	}
+	if _, err := tea.NewProgram(model).Run(); err != nil {
 		fmt.Fprintln(stderr, "o-md:", err)
 		return 1
 	}
 	return 0
+}
+
+type startupShell struct{ *otea.Shell }
+
+func (s startupShell) Init() tea.Cmd {
+	return func() tea.Msg {
+		return core.CommandEvent{Command: core.Command{ID: "index.hydrate", Source: "startup", Actor: core.Actor{Kind: "system"}}}
+	}
+}
+
+func (s startupShell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	_, cmd := s.Shell.Update(msg)
+	return s, cmd
 }
 
 func isTerminal(w io.Writer) bool {
